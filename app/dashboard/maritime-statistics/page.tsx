@@ -6,6 +6,7 @@ import { calculateMaritimeTotals, formatMaritimeAmount } from "@/lib/maritime-de
 import { MARITIME_DECLARATIONS_PAGE_SIZE, resolvePage } from "@/lib/pagination";
 import Pager from "../pager";
 import { readParam, type SearchParams } from "../search-params";
+import { PageSkeleton } from "../skeleton";
 
 export default function MaritimeStatisticsPage({
   searchParams,
@@ -13,7 +14,7 @@ export default function MaritimeStatisticsPage({
   searchParams: Promise<SearchParams>;
 }) {
   return (
-    <Suspense fallback={<p className="text-slate-600">Chargement des statistiques maritimes...</p>}>
+    <Suspense fallback={<PageSkeleton cards={0} />}>
       <MaritimeStatistics searchParams={searchParams} />
     </Suspense>
   );

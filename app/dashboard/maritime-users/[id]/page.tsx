@@ -5,10 +5,11 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import AccountActions from "../../account-actions";
 import MaritimeUserEditForm from "../maritime-user-edit-form";
+import { PageSkeleton } from "../../skeleton";
 
 export default function MaritimeUserPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<p className="text-slate-600">Chargement...</p>}>
+    <Suspense fallback={<PageSkeleton cards={0} />}>
       <MaritimeUserContent params={params} />
     </Suspense>
   );

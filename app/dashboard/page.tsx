@@ -1,23 +1,54 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { formatMGA } from "@/lib/audit";
 import LocationStats from "./location-stats";
 import { StatCard } from "./stat-card";
+import { PageSkeleton } from "./skeleton";
 
 const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "short",
   timeZone: "Indian/Antananarivo",
 });
 
+const todayFormatter = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long", day: "numeric", month: "long", timeZone: "Indian/Antananarivo",
+});
+
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hourCycle: "h23", timeZone: "Indian/Antananarivo" }).format(new Date()));
+  return hour < 5 || hour >= 18 ? "Bonsoir" : "Bonjour";
+}
+
+// Bandeau d'accueil : salutation, date du jour et action principale.
+function Hero({ title, subtitle, firstName, children }: { title: string; subtitle: string; firstName: string; children?: React.ReactNode }) {
+  const today = todayFormatter.format(new Date());
+  return (
+    <header className="relative mb-6 overflow-hidden rounded-3xl bg-blue-900 px-6 py-7 text-white shadow-sm md:px-8 md:py-9">
+      <Image src="/Baobab Landscape Emblem.png" alt="" width={408} height={408} aria-hidden="true"
+        className="pointer-events-none absolute -right-8 -top-10 size-64 opacity-[0.08] brightness-0 invert" />
+      <div className="relative flex flex-wrap items-end justify-between gap-5">
+        <div className="min-w-0">
+          <p className="text-sm capitalize text-blue-100">{today}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">{greeting()}, {firstName}</h1>
+          <p className="mt-2 max-w-xl text-blue-100">{title} — {subtitle}</p>
+        </div>
+        {children}
+      </div>
+    </header>
+  );
+}
+
 const tonnageText = (value: unknown) => `${Number(value ?? 0).toLocaleString("fr-FR")} t`;
 
 export default function DashboardPage() {
   return (
     <div>
-      <Suspense fallback={<p>Chargement du tableau de bord...</p>}>
+      <Suspense fallback={<PageSkeleton />}>
         <DashboardContent />
       </Suspense>
     </div>
@@ -44,7 +75,7 @@ async function DashboardContent() {
   );
 }
 
-async function AdminDashboard({ firstName, lastName }: { firstName: string; lastName: string }) {
+async function AdminDashboard({ firstName }: { firstName: string; lastName: string }) {
   const [supervisors, locations, passages, tonnage, payments] = await Promise.all([
     prisma.supervisor.count({ where: { assignedLocation: { is: { deletedAt: null } } } }),
     prisma.location.count({ where: { deletedAt: null } }),
@@ -55,13 +86,7 @@ async function AdminDashboard({ firstName, lastName }: { firstName: string; last
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-blue-700">Administration</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">Statistiques globales</h1>
-          <p className="mt-2 text-slate-700">Bienvenue, {firstName} {lastName}.</p>
-        </div>
-      </header>
+      <Hero firstName={firstName} title="Administration" subtitle="Vue d’ensemble de tous les lieux." />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard label="Lieux" value={locations} description="Lieux de passage enregistrés" kind="locations" />
@@ -79,7 +104,6 @@ async function AdminDashboard({ firstName, lastName }: { firstName: string; last
 async function SupervisorDashboard({
   userId,
   firstName,
-  lastName,
 }: {
   userId: string;
   firstName: string;
@@ -128,25 +152,14 @@ async function SupervisorDashboard({
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-blue-700">Espace régisseur</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">Statistiques du lieu</h1>
-          <p className="mt-2 text-slate-700">
-            Bienvenue, {firstName} {lastName}. Lieu : {profile.assignedLocation?.name ?? "Non renseigné"}.
-          </p>
-          <p className="mt-1 text-sm text-slate-700">
-            Les chiffres comprennent les passages enregistrés par tous les régisseurs de ce lieu.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href="/dashboard/passages" className="rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-800">
-            Enregistrer un passage
-          </Link>
-        </div>
-      </header>
+      <Hero firstName={firstName} title={profile.assignedLocation?.name ?? "Lieu non renseigné"} subtitle="Les chiffres incluent tous les régisseurs de ce lieu.">
+        <Link href="/dashboard/passages" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-blue-800 shadow-sm transition hover:bg-blue-50">
+          <Plus className="size-5" aria-hidden="true" />
+          Enregistrer un passage
+        </Link>
+      </Hero>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard label="Passages du lieu" value={passages} description="Produits passés par ce lieu" kind="passages" />
         <StatCard label="Tonnage cumulé" value={tonnageText(tonnage._sum.tonnage)} description="Total des produits passés" kind="tonnage" />
         <StatCard label="Montant payé" value={formatMGA(payments._sum.amountDue)} description="Total des paiements pour le lieu" kind="paid" />
@@ -178,7 +191,7 @@ async function SupervisorDashboard({
                 {recent.map((item) => (
                   <tr key={item.id}>
                     <td className="px-3 py-4">{dateFormatter.format(item.assignedAt)}</td>
-                    <td className="px-3 py-4 font-medium">{item.product.name}</td>
+                    <td className="px-3 py-4"><span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{item.product.name}</span></td>
                     <td className="px-3 py-4 text-right">{tonnageText(item.product.tonnage)}</td>
                     <td className="px-3 py-4">
                       {item.origin} <span aria-hidden="true">→</span>

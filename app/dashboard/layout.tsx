@@ -9,16 +9,18 @@ import NavLinks from "./nav-links";
 function Brand({ subtitle }: { subtitle: string }) {
   return (
     <div className="flex items-center gap-3">
-      <Image
-        src="/Baobab Landscape Emblem.png"
-        alt="Logo Région Menabe"
-        width={408}
-        height={408}
-        className="h-26 w-26"
-      />
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white shadow-sm">
+        <Image
+          src="/Baobab Landscape Emblem.png"
+          alt="Logo Région Menabe"
+          width={408}
+          height={408}
+          className="size-9"
+        />
+      </span>
       <span className="leading-tight">
-        <span className="block font-semibold text-white">REGION MENABE</span>
-        <span className="block text-xs text-slate-300">{subtitle}</span>
+        <span className="block font-semibold text-white">Région Menabe</span>
+        <span className="block text-xs text-blue-200">{subtitle}</span>
       </span>
     </div>
   );
@@ -66,24 +68,24 @@ async function Shell({ children }: { children: ReactNode }) {
       </a>
 
       {/* Barre latérale (ordinateur) */}
-      <aside className="hidden bg-slate-900 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col">
+      <aside className="hidden bg-blue-950 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col">
         <div className="px-5 py-6">
           <Brand subtitle={brandSubtitle} />
         </div>
         <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto px-3">
           <NavLinks role={user.role} variant="sidebar" />
         </nav>
-        <div className="border-t border-slate-700 p-4">
+        <div className="border-t border-white/10 p-4">
           <div className="mb-3 flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-clay-500 text-sm font-semibold text-white"
             >
               {initials}
             </span>
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-semibold text-white">{fullName}</span>
-              <span className="block truncate text-xs text-slate-300">{roleLabel}</span>
+              <span className="block truncate text-xs text-blue-200">{roleLabel}</span>
             </span>
           </div>
           <LogoutButton variant="sidebar" />
@@ -92,7 +94,7 @@ async function Shell({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barre du haut (mobile) */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-slate-900 px-4 py-3 md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-blue-950 px-4 py-3 md:hidden">
           <Brand subtitle={brandSubtitle} />
           <LogoutButton variant="sidebar" compact />
         </header>
@@ -116,7 +118,7 @@ async function Shell({ children }: { children: ReactNode }) {
 function ShellFallback() {
   return (
     <div className="min-h-screen md:flex" aria-busy="true">
-      <div className="hidden bg-slate-900 md:block md:w-64 md:shrink-0" />
+      <div className="hidden bg-blue-950 md:block md:w-64 md:shrink-0" />
       <div className="flex-1 p-6">
         <span className="sr-only">Chargement...</span>
       </div>

@@ -84,7 +84,7 @@ export default function MaritimeProfilePage() {
             <span className="mb-1 block text-sm font-medium text-slate-700">Longitude</span>
             <input value={longitude} onChange={(event) => setLongitude(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" min="-180" max="180" step="0.000001" />
           </label>
-          <p className="text-xs text-slate-600">Les coordonnées sont optionnelles tant qu'elles n'ont pas été renseignées.</p>
+          <p className="text-xs text-slate-600">Les coordonnées sont optionnelles tant qu&apos;elles n&apos;ont pas été renseignées.</p>
           {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           <button type="submit" disabled={saving} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-60">{saving ? "Enregistrement…" : "Enregistrer les coordonnées"}</button>
         </form>

@@ -9,6 +9,7 @@ import { FICHE_PAGE_SIZE, PASSAGE_ROW_SELECT, addAttachmentFlags } from "@/lib/p
 import AuditTable from "../../audit-table";
 import PassagesTable from "../../passages-table";
 import Pager from "../../pager";
+import { PageSkeleton } from "../../skeleton";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -18,7 +19,7 @@ type Props = {
 export default function LocationSheetPage(props: Props) {
   return (
     <div>
-      <Suspense fallback={<p>Chargement...</p>}>
+      <Suspense fallback={<PageSkeleton cards={0} />}>
         <LocationSheet {...props} />
       </Suspense>
     </div>

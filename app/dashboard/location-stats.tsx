@@ -34,6 +34,8 @@ export default async function LocationStats() {
     }),
   );
 
+  const maxTonnage = Math.max(...rows.map((row) => Number(row.tonnage ?? 0)), 0);
+
   return (
     <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="mb-2 text-xl font-semibold text-slate-900">Statistiques par lieu</h2>
@@ -65,8 +67,14 @@ export default async function LocationStats() {
                   </td>
                   <td className="px-3 py-4 text-right">{location._count.supervisors}</td>
                   <td className="px-3 py-4 text-right">{location._count.passages}</td>
-                  <td className="whitespace-nowrap px-3 py-4 text-right">
-                    {Number(location.tonnage ?? 0).toLocaleString("fr-FR")} t
+                  <td className="px-3 py-4 text-right">
+                    <span className="whitespace-nowrap">{Number(location.tonnage ?? 0).toLocaleString("fr-FR")} t</span>
+                    <span aria-hidden="true" className="mt-1.5 ml-auto block h-1.5 w-28 overflow-hidden rounded-full bg-slate-100">
+                      <span
+                        className="bar-grow block h-full rounded-full bg-clay-500"
+                        style={{ width: `${maxTonnage > 0 ? Math.max((Number(location.tonnage ?? 0) / maxTonnage) * 100, 2) : 0}%` }}
+                      />
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-4 text-right font-medium">
                     {formatMGA(location.amountPaid ?? 0)}

@@ -7,10 +7,11 @@ import { getCurrentUser } from "@/lib/auth";
 import LocationForm from "./location-form";
 import LocationActions from "./location-actions";
 import { readParam, type SearchParams } from "../search-params";
+import { PageSkeleton } from "../skeleton";
 
 export default function LocationsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
-    <Suspense fallback={<p className="text-slate-600">Chargement...</p>}>
+    <Suspense fallback={<PageSkeleton cards={0} />}>
       <LocationsContent searchParams={searchParams} />
     </Suspense>
   );

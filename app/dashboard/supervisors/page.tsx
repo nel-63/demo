@@ -7,15 +7,12 @@ import SupervisorForm from "./supervisor-form";
 import LocationAssignmentForm from "./location-assignment-form";
 import AccountActions from "../account-actions";
 import { readParam, type SearchParams } from "../search-params";
+import { PageSkeleton } from "../skeleton";
 
 export default function SupervisorsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
     <Suspense
-      fallback={
-        <div>
-          <p className="text-slate-600">Chargement...</p>
-        </div>
-      }
+      fallback={<PageSkeleton cards={0} />}
     >
       <SupervisorsContent searchParams={searchParams} />
     </Suspense>

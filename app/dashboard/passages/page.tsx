@@ -12,6 +12,7 @@ import PassageActions from "./passage-actions";
 import AttachmentViewer from "./attachment-viewer";
 import { addAttachmentFlags } from "@/lib/passage-rows";
 import { PASSAGES_PAGE_SIZE, resolvePage } from "@/lib/pagination";
+import { PageSkeleton } from "../skeleton";
 
 const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "short", timeZone: "Indian/Antananarivo",
@@ -50,7 +51,7 @@ function InfoGroup({ title, rows }: { title: string; rows: [string, ReactNode][]
 }
 
 export default function PassagesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  return <Suspense fallback={<p>Chargement...</p>}><PassagesContent searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<PageSkeleton cards={0} />}><PassagesContent searchParams={searchParams} /></Suspense>;
 }
 
 async function PassagesContent({ searchParams }: { searchParams: Promise<SearchParams> }) {

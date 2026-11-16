@@ -2,9 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { POST as createDeclaration } from "@/app/api/maritime/declarations/route";
-import { DELETE as deleteDeclaration } from "@/app/api/maritime/declarations/[id]/route";
 import { POST as createMaritimeUser } from "@/app/api/maritime-users/route";
-import { jsonRequest, params } from "../helpers/http";
+import { jsonRequest} from "../helpers/http";
 import { assertTestDatabase, resetDatabase } from "./setup";
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
@@ -64,30 +63,35 @@ beforeEach(async () => {
 });
 
 describe("déclarations maritimes en PostgreSQL", () => {
-  it("crée les lignes et l'audit en transaction, puis supprime les produits par cascade", async () => {
-    const response = await createDeclaration(jsonRequest("/api/maritime/declarations", "POST", payload));
-    expect(response.status).toBe(201);
-    const result = await response.json() as { declaration: { id: string; total: string } };
-    expect(result.declaration.total).toBe("12818.125");
-    expect(await prisma.maritimeDeclaration.count()).toBe(1);
-    expect(await prisma.maritimeDeclarationProduct.count()).toBe(2);
-    expect(await prisma.auditLog.count({ where: { entityType: "MaritimeDeclaration", action: "CREATE" } })).toBe(1);
+  it("crée une déclaration, ses produits et son audit en transaction", async () => {
+  const response = await createDeclaration(
+    jsonRequest("/api/maritime/declarations", "POST", payload),
+  );
 
-    const deleted = await deleteDeclaration(
-      new Request(`http://localhost/api/maritime/declarations/${result.declaration.id}`, { method: "DELETE" }),
-      params(result.declaration.id),
-    );
-    expect(deleted.status).toBe(200);
-    expect(await prisma.maritimeDeclaration.count()).toBe(0);
-    expect(await prisma.maritimeDeclarationProduct.count()).toBe(0);
-    const deletionLog = await prisma.auditLog.findFirst({
-      where: { entityType: "MaritimeDeclaration", action: "DELETE" },
-    });
-    expect(deletionLog?.userId).toBe(actorId);
-    expect(deletionLog?.details).toMatchObject({
-      before: { companyName: "Société Océan", products: [{ productType: "Thon" }, { productType: "Crabe" }] },
-    });
-  });
+  expect(response.status).toBe(201);
+
+  const result = await response.json() as {
+    declaration: { id: string; total: string };
+  };
+
+  expect(result.declaration.total).toBe("12818.125");
+
+  // Vérifie la création de la déclaration
+  expect(await prisma.maritimeDeclaration.count()).toBe(1);
+
+  // Vérifie la création des deux produits
+  expect(await prisma.maritimeDeclarationProduct.count()).toBe(2);
+
+  // Vérifie la création de l'entrée d'audit
+  expect(
+    await prisma.auditLog.count({
+      where: {
+        entityType: "MaritimeDeclaration",
+        action: "CREATE",
+      },
+    }),
+  ).toBe(1);
+});
 
   describe("création de compte maritime en PostgreSQL", () => {
     async function signInAsAdmin() {

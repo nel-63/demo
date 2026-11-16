@@ -7,10 +7,11 @@ import { MARITIME_USERS_PAGE_SIZE, resolvePage } from "@/lib/pagination";
 import MaritimeUserForm from "./maritime-user-form";
 import Pager from "../pager";
 import { readParam, type SearchParams } from "../search-params";
+import { PageSkeleton } from "../skeleton";
 
 export default function MaritimeUsersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
-    <Suspense fallback={<p className="text-slate-600">Chargement...</p>}>
+    <Suspense fallback={<PageSkeleton cards={0} />}>
       <MaritimeUsersContent searchParams={searchParams} />
     </Suspense>
   );

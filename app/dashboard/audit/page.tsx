@@ -14,6 +14,7 @@ import { fetchAuditRows } from "@/lib/audit-rows";
 import AuditTable from "../audit-table";
 import ListFilters from "../list-filters";
 import { readChoice, readParam, type SearchParams } from "../search-params";
+import { PageSkeleton } from "../skeleton";
 
 export default function AuditPage({
   searchParams,
@@ -22,7 +23,7 @@ export default function AuditPage({
 }) {
   return (
     <div>
-      <Suspense fallback={<p>Chargement...</p>}>
+      <Suspense fallback={<PageSkeleton cards={0} />}>
         <AuditContent searchParams={searchParams} />
       </Suspense>
     </div>

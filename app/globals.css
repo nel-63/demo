@@ -1,16 +1,39 @@
 @import "tailwindcss";
 
+/* Identité visuelle : vert forêt et brun du baobab de l'emblème de la Région Menabe.
+   Toutes les classes « blue-* » déjà utilisées dans l'application prennent ces teintes,
+   ce qui recolore les écrans sans toucher chaque composant. */
+@theme {
+  --color-blue-50: #f0f7f2;
+  --color-blue-100: #dcede2;
+  --color-blue-200: #bcdac7;
+  --color-blue-300: #90c1a2;
+  --color-blue-400: #5fa07a;
+  --color-blue-500: #3b825c;
+  --color-blue-600: #2a6a48;
+  --color-blue-700: #1f5638;
+  --color-blue-800: #194530;
+  --color-blue-900: #133726;
+  --color-blue-950: #0a2016;
+  --color-clay-50: #fbf3ee;
+  --color-clay-100: #f5e1d4;
+  --color-clay-500: #a5532a;
+  --color-clay-700: #7c3a18;
+  --animate-rise: rise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+}
+
 /* Palette de l'application (valeurs identiques aux classes Tailwind slate / blue utilisées).
    Contrastes WCAG AA : texte principal 17,9:1, secondaire 10,4:1, atténué 7,6:1 sur blanc. */
 :root {
-  --background: #f1f5f9;
+  --background: #f3f6f3;
   --foreground: #0f172a;
   --surface: #ffffff;
   --border: #e2e8f0;
   --text-secondary: #334155;
   --text-muted: #475569;
-  --accent: #1d4ed8;
-  --accent-soft: #eff6ff;
+  --accent: #1f5638;
+  --accent-soft: #f0f7f2;
   --success: #047857;
   --success-soft: #ecfdf5;
   --warning: #b45309;
@@ -96,4 +119,57 @@ main table tbody tr:hover { background: #f8fafc; }
 /* Défilement fluide, sauf si l'utilisateur préfère moins de mouvement. */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+}
+
+/* ───────── Interactions communes ───────── */
+
+/* Champs : anneau de focus aux couleurs de la marque, transition douce. */
+input, select, textarea {
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(31 86 56 / 0.16);
+}
+
+/* Boutons : retour tactile au clic. */
+button:not(:disabled), a[class*="bg-blue-"] { cursor: pointer; }
+button:not(:disabled):active, a[class*="bg-blue-7"]:active { transform: translateY(1px); }
+
+/* Tableaux : survol aux couleurs de la marque, première colonne un peu plus affirmée. */
+main table thead th { background: #f6f9f6; }
+main table tbody tr:hover { background: #f4f9f5; }
+
+/* ───────── Animations ───────── */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Squelette de chargement : reflet qui glisse, plus parlant qu'un simple clignotement. */
+.skeleton {
+  background: linear-gradient(90deg, #e4ebe6 25%, #f1f5f2 45%, #e4ebe6 65%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+  border-radius: 0.75rem;
+}
+
+/* Entrée de page : un seul mouvement, au changement d'écran. */
+.page-enter { animation: var(--animate-rise); }
+
+/* Barre de progression (part du tonnage par lieu). */
+.bar-grow { transform-origin: left; animation: bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .page-enter, .bar-grow { animation: none; }
+  button:not(:disabled):active { transform: none; }
 }
