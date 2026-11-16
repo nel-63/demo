@@ -55,15 +55,7 @@ export default function LoginPage() {
           </span>
           <span className="text-lg font-semibold text-white">Région Menabe</span>
         </div>
-        <div className="relative max-w-md">
-          <h2 className="text-4xl font-bold leading-tight tracking-tight text-white">
-            Suivez chaque passage, du lieu au paiement.
-          </h2>
-          <p className="mt-4 text-lg leading-relaxed text-blue-100">
-            Passages terrestres et maritimes, tonnage et recettes : tout est au même endroit, à jour.
-          </p>
-        </div>
-        <p className="relative text-sm text-blue-200">Gestion des opérations</p>
+        <span aria-hidden="true" />
       </aside>
 
       <section className="flex items-center justify-center bg-slate-50 px-4 py-10 sm:px-10">
@@ -76,8 +68,7 @@ export default function LoginPage() {
             </span>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Bon retour</h1>
-          <p className="mt-2 text-slate-700">Connectez-vous pour accéder à votre espace.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Connexion</h1>
 
           <form method="post" onSubmit={handleSubmit} className="mt-8 space-y-5">
             <div>

@@ -6,7 +6,10 @@ import { calculateMaritimeTotals, formatMaritimeAmount } from "@/lib/maritime-de
 import { MARITIME_DECLARATIONS_PAGE_SIZE, resolvePage } from "@/lib/pagination";
 import Pager from "../pager";
 import { readParam, type SearchParams } from "../search-params";
+import { Mail, Package, Phone, Scale, Ship, UserRound } from "lucide-react";
 import { PageSkeleton } from "../skeleton";
+import ListFilters from "../list-filters";
+import { InfoItem, PageHeader, StatusBadge } from "../ui";
 
 export default function MaritimeStatisticsPage({
   searchParams,
@@ -88,124 +91,137 @@ async function MaritimeStatistics({
     ? `/dashboard/maritime-statistics?q=${encodeURIComponent(q)}`
     : "/dashboard/maritime-statistics";
 
+  const activeCount = declarations.filter((declaration) => !declaration.departureDate).length;
+
   return (
-    <div className="mx-auto max-w-7xl">
-      <header className="mb-6">
-        <p className="text-sm font-semibold uppercase tracking-widest text-blue-700">Administration</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">Statistiques maritimes</h1>
-        <p className="mt-2 text-slate-600">Informations et produits de tous les bateaux, y compris les sessions clôturées.</p>
-      </header>
+    <div className="mx-auto max-w-6xl">
+      <PageHeader
+        title="Statistiques maritimes"
+        description="Tous les bateaux et leurs produits, sessions clôturées comprises."
+      >
+        <p className="rounded-xl bg-white px-4 py-2 text-sm text-slate-700 shadow-sm ring-1 ring-slate-200">
+          <span className="font-bold text-slate-900">{total}</span> bateau{total > 1 ? "x" : ""}
+          {declarations.length > 0 && <> · <span className="font-bold text-emerald-700">{activeCount}</span> actif{activeCount > 1 ? "s" : ""} sur cette page</>}
+        </p>
+      </PageHeader>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <form method="GET" action="/dashboard/maritime-statistics" className="mb-5 flex gap-2">
-          <input
-            name="q"
-            type="search"
-            defaultValue={q}
-            maxLength={100}
-            placeholder="Société, bateau, commandant ou contact"
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <button className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Rechercher</button>
-        </form>
+      <ListFilters action="/dashboard/maritime-statistics" q={q} placeholder="Société, bateau, commandant ou contact" filters={[]} />
 
-        <Pager
-          basePath={basePath}
-          page={page}
-          pageCount={totalPages}
-          total={total}
-          totalLabel="bateaux"
-          ariaLabel="Pagination des statistiques maritimes"
-        />
+      <Pager
+        basePath={basePath}
+        page={page}
+        pageCount={totalPages}
+        total={total}
+        totalLabel="bateaux"
+        ariaLabel="Pagination des statistiques maritimes"
+      />
 
-        {declarations.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-600">
-            Aucune information maritime enregistrée.
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {declarations.map((declaration) => {
-              const totals = calculateMaritimeTotals(declaration.products.map((product) => ({
-                quantity: product.quantity.toString(),
-                unitPrice: product.unitPrice.toString(),
-              })));
+      {declarations.length === 0 ? (
+        <p className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-10 text-center text-slate-700">
+          {q ? "Aucun bateau ne correspond à cette recherche." : "Aucune information maritime enregistrée."}
+        </p>
+      ) : (
+        <div className="space-y-5">
+          {declarations.map((declaration) => {
+            const totals = calculateMaritimeTotals(declaration.products.map((product) => ({
+              quantity: product.quantity.toString(),
+              unitPrice: product.unitPrice.toString(),
+            })));
+            const closed = Boolean(declaration.departureDate);
 
-              return (
-                <article key={declaration.id} className="overflow-hidden rounded-xl border border-slate-200">
-                  <header className="flex flex-wrap items-start justify-between gap-3 bg-slate-50 p-4">
-                    <div>
-                      <h2 className="text-lg font-semibold text-slate-900">{declaration.boatName}</h2>
+            return (
+              <article key={declaration.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                      <Ship className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="truncate text-lg font-semibold text-slate-900">{declaration.boatName}</h2>
                       <p className="text-sm text-slate-700">{declaration.companyName} · {declaration.boatRegistration}</p>
                     </div>
-                    <span className={declaration.departureDate
-                      ? "rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700"
-                      : "rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800"}>
-                      {declaration.departureDate ? "Session clôturée" : "Session active"}
-                    </span>
-                  </header>
-
-                  <div className="grid gap-5 p-4 md:grid-cols-3">
-                    <dl className="space-y-2 text-sm">
-                      <div><dt className="text-slate-600">Contact du compte</dt><dd className="font-medium text-slate-900">{declaration.maritimeUser.user.email ?? "—"} · {declaration.maritimeUser.contactPhone ?? declaration.maritimeUser.user.phoneNumber ?? "—"}</dd></div>
-                      <div><dt className="text-slate-600">Capacité</dt><dd className="font-medium text-slate-900">{declaration.boatCapacity.toString()} t</dd></div>
-                    </dl>
-                    <dl className="space-y-2 text-sm">
-                      <div><dt className="text-slate-600">Commandant</dt><dd className="font-medium text-slate-900">{declaration.captainName}</dd></div>
-                      <div><dt className="text-slate-600">Téléphone / email</dt><dd className="font-medium text-slate-900">{declaration.captainPhone ?? "—"} · {declaration.captainEmail ?? "—"}</dd></div>
-                    </dl>
-                    <dl className="space-y-2 text-sm">
-                      <div><dt className="text-slate-600">Départ du port d&apos;origine</dt><dd className="font-medium text-slate-900">{dateFormatter.format(declaration.originDepartureDate)}</dd></div>
-                      <div><dt className="text-slate-600">Entrée / sortie</dt><dd className="font-medium text-slate-900">{dateFormatter.format(declaration.arrivalDate)} / {declaration.departureDate ? dateFormatter.format(declaration.departureDate) : "En cours"}</dd></div>
-                    </dl>
                   </div>
+                  <StatusBadge tone={closed ? "neutral" : "success"}>{closed ? "Session clôturée" : "Session active"}</StatusBadge>
+                </header>
 
-                  <div className="border-t border-slate-200 p-4">
-                    <h3 className="mb-3 font-semibold text-slate-900">Produits et détails</h3>
-                    {declaration.products.length === 0 ? (
-                      <p className="text-sm text-slate-600">Aucun produit enregistré.</p>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[560px] text-left text-sm">
-                          <thead className="border-b border-slate-200 text-slate-600">
-                            <tr>
-                              <th className="px-2 py-2">Produit</th>
-                              <th className="px-2 py-2 text-right">Quantité (kg)</th>
-                              <th className="px-2 py-2 text-right">Prix unitaire</th>
-                              <th className="px-2 py-2 text-right">Montant</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {declaration.products.map((product, index) => (
-                              <tr key={product.id}>
-                                <td className="px-2 py-2">{product.productType}</td>
-                                <td className="px-2 py-2 text-right tabular-nums">{formatMaritimeAmount(product.quantity.toString())}</td>
-                                <td className="px-2 py-2 text-right tabular-nums">{formatMaritimeAmount(product.unitPrice.toString())} Ar/kg</td>
-                                <td className="px-2 py-2 text-right tabular-nums">{formatMaritimeAmount(totals.lineTotals[index] ?? "0")} Ar</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                          <tfoot className="border-t border-slate-200 font-semibold">
-                            <tr><td colSpan={3} className="px-2 py-2 text-right">Total</td><td className="px-2 py-2 text-right tabular-nums">{formatMaritimeAmount(totals.total)} Ar</td></tr>
-                          </tfoot>
-                        </table>
-                      </div>
+                {/* Trajet : trois étapes, la dernière reste « en cours » tant que le bateau n'est pas parti */}
+                <ol className="grid gap-px bg-slate-200 sm:grid-cols-3" aria-label="Étapes du passage">
+                  {[
+                    { label: "Départ du port d'origine", value: dateFormatter.format(declaration.originDepartureDate) },
+                    { label: "Arrivée ici", value: dateFormatter.format(declaration.arrivalDate) },
+                    { label: "Départ d'ici", value: declaration.departureDate ? dateFormatter.format(declaration.departureDate) : "En cours" },
+                  ].map((step) => (
+                    <li key={step.label} className="bg-slate-50 px-5 py-3">
+                      <p className="text-xs text-slate-600">{step.label}</p>
+                      <p className={`font-semibold ${step.value === "En cours" ? "text-emerald-700" : "text-slate-900"}`}>{step.value}</p>
+                    </li>
+                  ))}
+                </ol>
+
+                <dl className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
+                  <InfoItem icon={Scale} label="Capacité">{declaration.boatCapacity.toString()} t</InfoItem>
+                  <InfoItem icon={UserRound} label="Commandant">{declaration.captainName}</InfoItem>
+                  <InfoItem icon={Phone} label="Contact du commandant">
+                    {declaration.captainPhone ?? "—"}
+                    {declaration.captainEmail && <span className="block font-normal text-slate-700">{declaration.captainEmail}</span>}
+                  </InfoItem>
+                  <InfoItem icon={Mail} label="Contact du compte">
+                    {declaration.maritimeUser.user.email ?? "—"}
+                    <span className="block font-normal text-slate-700">{declaration.maritimeUser.contactPhone ?? declaration.maritimeUser.user.phoneNumber ?? "—"}</span>
+                  </InfoItem>
+                </dl>
+
+                <div className="border-t border-slate-200 p-5">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+                      <Package className="size-4 text-slate-600" aria-hidden="true" />
+                      Produits ({declaration.products.length})
+                    </h3>
+                    {declaration.products.length > 0 && (
+                      <p className="text-sm text-slate-700">Total <span className="text-lg font-bold tabular-nums text-blue-800">{formatMaritimeAmount(totals.total)} Ar</span></p>
                     )}
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                  {declaration.products.length === 0 ? (
+                    <p className="text-sm text-slate-700">Aucun produit enregistré.</p>
+                  ) : (
+                    <div className="overflow-x-auto rounded-xl border border-slate-200">
+                      <table className="w-full min-w-[560px] text-left text-sm">
+                        <thead>
+                          <tr>
+                            <th className="px-3 py-2.5">Produit</th>
+                            <th className="px-3 py-2.5 text-right">Quantité</th>
+                            <th className="px-3 py-2.5 text-right">Prix unitaire</th>
+                            <th className="px-3 py-2.5 text-right">Montant</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {declaration.products.map((product, index) => (
+                            <tr key={product.id}>
+                              <td className="px-3 py-2.5 font-medium text-slate-900">{product.productType}</td>
+                              <td className="px-3 py-2.5 text-right tabular-nums">{formatMaritimeAmount(product.quantity.toString())} kg</td>
+                              <td className="px-3 py-2.5 text-right tabular-nums">{formatMaritimeAmount(product.unitPrice.toString())} Ar/kg</td>
+                              <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{formatMaritimeAmount(totals.lineTotals[index] ?? "0")} Ar</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
-        <Pager
-          basePath={basePath}
-          page={page}
-          pageCount={totalPages}
-          total={total}
-          totalLabel="bateaux"
-          ariaLabel="Pagination des statistiques maritimes"
-        />
-      </section>
+      <Pager
+        basePath={basePath}
+        page={page}
+        pageCount={totalPages}
+        total={total}
+        totalLabel="bateaux"
+        ariaLabel="Pagination des statistiques maritimes"
+      />
     </div>
   );
 }

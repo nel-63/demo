@@ -5,7 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import AccountActions from "../../account-actions";
 import MaritimeUserEditForm from "../maritime-user-edit-form";
+import { ArrowLeft, Building2, ShieldCheck } from "lucide-react";
 import { PageSkeleton } from "../../skeleton";
+import { PageHeader, Section, StatusBadge } from "../../ui";
 
 export default function MaritimeUserPage({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -42,19 +44,16 @@ async function MaritimeUserContent({ params }: { params: Promise<{ id: string }>
   if (!maritimeUser) notFound();
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link href="/dashboard/maritime-users" className="text-sm font-medium text-blue-700 hover:underline">
-        &larr; Retour aux utilisateurs maritimes
-      </Link>
-      <header className="my-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">
-          {maritimeUser.companyName}
-        </h1>
-        <p className="mt-2 text-slate-600">{maritimeUser.user.email ?? maritimeUser.loginId} · {maritimeUser._count.declarations} déclaration(s)</p>
-      </header>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHeader
+        title={maritimeUser.companyName}
+        description={`${maritimeUser.user.email ?? maritimeUser.loginId} · ${maritimeUser._count.declarations} déclaration${maritimeUser._count.declarations > 1 ? "s" : ""}`}
+        back={<Link href="/dashboard/maritime-users" className="inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />Utilisateurs maritimes</Link>}
+      >
+        <StatusBadge tone={maritimeUser.user.isActive ? "success" : "neutral"}>{maritimeUser.user.isActive ? "Actif" : "Inactif"}</StatusBadge>
+      </PageHeader>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-xl font-semibold">Modifier les informations</h2>
+      <Section icon={Building2} title="Informations de la société">
         <MaritimeUserEditForm
           maritimeUserId={maritimeUser.id}
           initialValues={{
@@ -62,10 +61,9 @@ async function MaritimeUserContent({ params }: { params: Promise<{ id: string }>
             loginId: maritimeUser.loginId,
           }}
         />
-      </section>
+      </Section>
 
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-xl font-semibold">Compte</h2>
+      <Section icon={ShieldCheck} title="Accès au compte" description="Désactiver, réinitialiser ou supprimer le compte.">
         <AccountActions
           endpoint={`/api/maritime-users/${maritimeUser.id}`}
           name={maritimeUser.companyName}
@@ -76,7 +74,7 @@ async function MaritimeUserContent({ params }: { params: Promise<{ id: string }>
             blockedMessage: "Ce compte a des déclarations : il ne peut pas être supprimé. Désactivez-le à la place.",
           }}
         />
-      </section>
+      </Section>
     </div>
   );
 }

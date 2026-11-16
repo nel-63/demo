@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import {
+  Anchor, Building2, CalendarDays, CircleCheck, Compass, Mail, Package, Phone, Plus, Scale,
+  Ship, Trash2, UserRound,
+} from "lucide-react";
+import { Alert, Field, Section, inputClass, withIcon, withSuffix } from "../ui";
 import { calculateMaritimeTotals, formatMaritimeAmount, type MaritimeProductInput } from "@/lib/maritime-declarations";
 
 type CatalogItem = { id: string; name: string; unitPrice: string; isActive?: boolean };
@@ -13,9 +18,8 @@ type Values = {
 };
 type ProductLine = MaritimeProductInput & { key: string };
 const STORED = "__stored__";
-const INPUT = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
-const LABEL = "mb-1 block text-sm font-medium text-slate-800";
-const SECTION = "border-b border-slate-200 pb-2 pt-3 text-lg font-semibold text-slate-900";
+const INPUT = inputClass;
+const READONLY_TILE = "flex min-h-[2.75rem] items-center justify-end rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-right font-semibold tabular-nums text-slate-900";
 const EMPTY: Values = {
   companyName: "", contactEmail: "", contactPhone: "", boatName: "", boatRegistration: "",
   boatCapacity: "", captainName: "", captainPhone: "", captainEmail: "",
@@ -143,99 +147,121 @@ export default function DeclarationForm({ initial, declarationId }: { initial?: 
   }
 
   if (saved) return (
-    <section role="status" className="space-y-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
-      <div>
-        <h2 className="text-xl font-semibold text-emerald-900">Déclaration enregistrée</h2>
-        <p className="mt-2 text-slate-800">Les informations du bateau et les produits ont été enregistrés. Vous pouvez encore modifier cette déclaration si vous constatez une erreur.</p>
+    <section role="status" className="page-enter overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-sm">
+      <div className="flex items-start gap-4 bg-emerald-50 p-6">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+          <CircleCheck className="size-6" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-xl font-semibold text-emerald-900">Déclaration enregistrée</h2>
+          <p className="mt-1 text-slate-800">Le bateau et ses produits sont enregistrés. Vous pouvez encore corriger la déclaration.</p>
+        </div>
       </div>
-      <dl className="grid gap-3 rounded-xl border border-emerald-200 bg-white p-4 text-sm sm:grid-cols-2">
-        <div><dt className="text-slate-600">Société</dt><dd className="font-semibold text-slate-900">{info.companyName}</dd></div>
-        <div><dt className="text-slate-600">Bateau</dt><dd className="font-semibold text-slate-900">{info.boatName}</dd></div>
-        <div><dt className="text-slate-600">Immatriculation</dt><dd className="font-semibold text-slate-900">{info.boatRegistration}</dd></div>
-        <div><dt className="text-slate-600">Nombre de produits</dt><dd className="font-semibold text-slate-900">{lines.length}</dd></div>
+      <dl className="grid gap-5 p-6 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div><dt className="text-slate-600">Société</dt><dd className="mt-0.5 font-semibold text-slate-900">{info.companyName}</dd></div>
+        <div><dt className="text-slate-600">Bateau</dt><dd className="mt-0.5 font-semibold text-slate-900">{info.boatName}</dd></div>
+        <div><dt className="text-slate-600">Immatriculation</dt><dd className="mt-0.5 font-semibold text-slate-900">{info.boatRegistration}</dd></div>
+        <div><dt className="text-slate-600">Produits · total</dt><dd className="mt-0.5 font-semibold text-slate-900">{lines.length} · {formatMaritimeAmount(total)} Ar</dd></div>
       </dl>
-      <div className="flex flex-col-reverse gap-3 sm:flex-row">
+      <div className="flex flex-col-reverse gap-3 border-t border-slate-200 p-6 sm:flex-row">
         <button type="button" onClick={() => router.replace("/dashboard/maritime/finished")}
           className="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 hover:bg-slate-50">Quitter</button>
         <button type="button" onClick={() => setSaved(false)}
-          className="flex-1 rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-blue-800">Modifier</button>
+          className="flex-1 rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-blue-800">Modifier la déclaration</button>
       </div>
     </section>
   );
 
   return (
-    <form onSubmit={submit} className="space-y-6">
-      <section className="space-y-4">
-        <h2 className={SECTION}>Société et coordonnées de contact</h2>
-        <div><span className={LABEL}>Nom de la société</span><p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-800">{info.companyName || "Société associée au compte"}</p></div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block"><span className={LABEL}>Email de contact</span><input className={INPUT} type="email" required maxLength={254} value={info.contactEmail} onChange={(e) => setField("contactEmail", e.target.value)} /></label>
-          <label className="block"><span className={LABEL}>Téléphone de contact</span><input className={INPUT} type="tel" required maxLength={40} value={info.contactPhone} onChange={(e) => setField("contactPhone", e.target.value)} /></label>
+    <form onSubmit={submit} className="space-y-5">
+      <Section icon={Building2} title="Société et contact" description="La société est liée à votre compte. Indiquez comment vous joindre.">
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <Building2 className="size-5 shrink-0 text-slate-600" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-xs text-slate-600">Société</p>
+            <p className="truncate font-semibold text-slate-900">{info.companyName || "Société associée au compte"}</p>
+          </div>
         </div>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className={SECTION}>Informations du bateau</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block"><span className={LABEL}>Nom du bateau</span><input className={INPUT} required maxLength={150} value={info.boatName} onChange={(e) => setField("boatName", e.target.value)} /></label>
-          <label className="block"><span className={LABEL}>Immatriculation</span><input className={INPUT} required maxLength={80} value={info.boatRegistration} onChange={(e) => setField("boatRegistration", e.target.value)} /></label>
+          <Field label="Email de contact" icon={Mail}><input className={`${INPUT} ${withIcon}`} type="email" required maxLength={254} autoComplete="email" placeholder="nom@societe.com" value={info.contactEmail} onChange={(e) => setField("contactEmail", e.target.value)} /></Field>
+          <Field label="Téléphone de contact" icon={Phone}><input className={`${INPUT} ${withIcon}`} type="tel" required maxLength={40} autoComplete="tel" placeholder="034 00 000 00" value={info.contactPhone} onChange={(e) => setField("contactPhone", e.target.value)} /></Field>
         </div>
-        <label className="block"><span className={LABEL}>Capacité du bateau (tonnes)</span><input className={INPUT} type="number" min="0.001" max="999999999.999" step="0.001" required value={info.boatCapacity} onChange={(e) => setField("boatCapacity", e.target.value)} /></label>
-      </section>
+      </Section>
 
-      <section className="space-y-4">
-        <h2 className={SECTION}>Commandant</h2>
-        <label className="block"><span className={LABEL}>Nom du commandant</span><input className={INPUT} required maxLength={150} value={info.captainName} onChange={(e) => setField("captainName", e.target.value)} /></label>
-        <p className="text-sm text-slate-600">Renseignez au moins un moyen de contact : téléphone ou email.</p>
+      <Section icon={Ship} title="Bateau" description="Nom, immatriculation et capacité de chargement.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block"><span className={LABEL}>Téléphone du commandant</span><input className={INPUT} type="tel" maxLength={40} value={info.captainPhone} onChange={(e) => setField("captainPhone", e.target.value)} /></label>
-          <label className="block"><span className={LABEL}>Email du commandant</span><input className={INPUT} type="email" maxLength={254} value={info.captainEmail} onChange={(e) => setField("captainEmail", e.target.value)} /></label>
+          <Field label="Nom du bateau" icon={Ship}><input className={`${INPUT} ${withIcon}`} required maxLength={150} value={info.boatName} onChange={(e) => setField("boatName", e.target.value)} /></Field>
+          <Field label="Immatriculation" icon={Anchor}><input className={`${INPUT} ${withIcon}`} required maxLength={80} value={info.boatRegistration} onChange={(e) => setField("boatRegistration", e.target.value)} /></Field>
         </div>
-      </section>
+        <Field label="Capacité du bateau" suffix="tonnes" icon={Scale} className="sm:max-w-xs"><input className={`${INPUT} ${withIcon} pr-20`} type="number" inputMode="decimal" min="0.001" max="999999999.999" step="0.001" required value={info.boatCapacity} onChange={(e) => setField("boatCapacity", e.target.value)} /></Field>
+      </Section>
 
-      <section className="space-y-4">
-        <h2 className={SECTION}>Dates du passage</h2>
+      <Section icon={UserRound} title="Commandant" description="Au moins un moyen de contact est nécessaire : téléphone ou email.">
+        <Field label="Nom du commandant" icon={UserRound}><input className={`${INPUT} ${withIcon}`} required maxLength={150} autoComplete="off" value={info.captainName} onChange={(e) => setField("captainName", e.target.value)} /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Téléphone" icon={Phone}><input className={`${INPUT} ${withIcon}`} type="tel" maxLength={40} value={info.captainPhone} onChange={(e) => setField("captainPhone", e.target.value)} /></Field>
+          <Field label="Email" icon={Mail}><input className={`${INPUT} ${withIcon}`} type="email" maxLength={254} value={info.captainEmail} onChange={(e) => setField("captainEmail", e.target.value)} /></Field>
+        </div>
+      </Section>
+
+      <Section icon={CalendarDays} title="Dates du passage" description="Dans l'ordre : départ du port d'origine, arrivée ici, puis départ d'ici.">
         <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block"><span className={LABEL}>Départ du port d'origine</span><input className={INPUT} type="date" required value={info.originDepartureDate} onChange={(e) => setField("originDepartureDate", e.target.value)} /></label>
-          <label className="block"><span className={LABEL}>Date d'arrivée</span><input className={INPUT} type="date" required value={info.arrivalDate} onChange={(e) => setField("arrivalDate", e.target.value)} /></label>
-          <label className="block"><span className={LABEL}>Date de départ d'ici (facultative)</span><input className={INPUT} type="date" value={info.departureDate} onChange={(e) => setField("departureDate", e.target.value)} /></label>
+          <Field label="Départ du port d'origine"><input className={INPUT} type="date" required value={info.originDepartureDate} onChange={(e) => setField("originDepartureDate", e.target.value)} /></Field>
+          <Field label="Arrivée ici"><input className={INPUT} type="date" required value={info.arrivalDate} onChange={(e) => setField("arrivalDate", e.target.value)} /></Field>
+          <Field label="Départ d'ici" optional><input className={INPUT} type="date" value={info.departureDate} onChange={(e) => setField("departureDate", e.target.value)} /></Field>
         </div>
-      </section>
+      </Section>
 
-      <section className="space-y-4">
-        <h2 className={SECTION}>Coordonnées de navigation</h2>
+      <Section icon={Compass} title="Position du bateau" description="Facultatif. Renseignez la latitude et la longitude ensemble.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block"><span className={LABEL}>Latitude</span><input className={INPUT} type="number" min="-90" max="90" step="0.000001" value={info.latitude} onChange={(e) => setField("latitude", e.target.value)} /></label>
-          <label className="block"><span className={LABEL}>Longitude</span><input className={INPUT} type="number" min="-180" max="180" step="0.000001" value={info.longitude} onChange={(e) => setField("longitude", e.target.value)} /></label>
+          <Field label="Latitude" suffix="°" optional><input className={`${INPUT} ${withSuffix}`} type="number" inputMode="decimal" min="-90" max="90" step="0.000001" placeholder="-20.285" value={info.latitude} onChange={(e) => setField("latitude", e.target.value)} /></Field>
+          <Field label="Longitude" suffix="°" optional><input className={`${INPUT} ${withSuffix}`} type="number" inputMode="decimal" min="-180" max="180" step="0.000001" placeholder="44.285" value={info.longitude} onChange={(e) => setField("longitude", e.target.value)} /></Field>
         </div>
-        <p className="text-sm text-slate-600">Coordonnées facultatives. Renseignez les deux valeurs ensemble.</p>
-      </section>
+      </Section>
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={SECTION}>Produits transportés</h2><button type="button" onClick={addLine} disabled={!catalog.length} className="rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40">+ Ajouter un produit</button></div>
-        {catalogError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{catalogError}</p>}
-        {!catalogError && !catalog.length && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Aucun produit actif n'est disponible. Vous pouvez enregistrer le passage sans produit.</p>}
+      <Section
+        icon={Package}
+        title="Produits transportés"
+        description="Le prix officiel s'applique automatiquement. Les produits sont facultatifs."
+        action={<button type="button" onClick={addLine} disabled={!catalog.length} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-40"><Plus className="size-4" aria-hidden="true" />Ajouter un produit</button>}
+      >
+        {catalogError && <Alert tone="error">{catalogError}</Alert>}
+        {!catalogError && !catalog.length && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Aucun produit actif n&apos;est disponible. Vous pouvez enregistrer le passage sans produit.</p>}
         {lines.map((line, index) => {
           const item = itemOf(line);
           const storedOnly = !item && Boolean(line.productType);
           const selected = item ? item.id : storedOnly ? STORED : "";
           const unitPrice = priceOf(line);
           const lineTotal = calculateMaritimeTotals([{ quantity: line.quantity || "0", unitPrice }]).lineTotals[0];
-          return <fieldset key={line.key} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
-            <legend className="px-1 text-sm font-semibold text-slate-700">Produit {index + 1}</legend>
-            <label className="block"><span className={LABEL}>Type de produit</span><select className={INPUT} required value={selected} onChange={(e) => selectProduct(line.key, e.target.value)}><option value="">Sélectionner un produit</option>{storedOnly && <option value={STORED}>{line.productType}</option>}{catalog.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
-            <label className="block"><span className={LABEL}>Quantité (kg)</span><input className={INPUT} type="number" min="0.001" step="0.001" required value={line.quantity} onChange={(e) => setQuantity(line.key, e.target.value)} /></label>
-            <div><span className={LABEL}>Prix officiel (Ar/kg)</span><output className="block rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right font-semibold tabular-nums">{selected ? formatMaritimeAmount(unitPrice) : "—"}</output></div>
-            <div><span className={LABEL}>Montant de la ligne (Ar)</span><output className="block rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right font-semibold tabular-nums">{selected && lineTotal != null ? formatMaritimeAmount(lineTotal) : "—"}</output></div>
-            <button type="button" onClick={() => removeLine(line.key)} aria-label={"Retirer le produit " + (index + 1)} className="self-end rounded-lg border border-red-300 px-3 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50">Retirer</button>
+          return <fieldset key={line.key} className="page-enter rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <legend className="px-1 text-sm font-semibold text-slate-800">Produit {index + 1}{item ? ` · ${item.name}` : ""}</legend>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr_auto] xl:items-end">
+              <Field label="Type de produit"><select className={INPUT} required value={selected} onChange={(e) => selectProduct(line.key, e.target.value)}><option value="">Sélectionner un produit</option>{storedOnly && <option value={STORED}>{line.productType}</option>}{catalog.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></Field>
+              <Field label="Quantité" suffix="kg"><input className={`${INPUT} ${withSuffix}`} type="number" inputMode="decimal" min="0.001" step="0.001" required value={line.quantity} onChange={(e) => setQuantity(line.key, e.target.value)} /></Field>
+              <div><span className="mb-1.5 block text-sm font-medium text-slate-800">Prix officiel (Ar/kg)</span><output className={READONLY_TILE}>{selected ? formatMaritimeAmount(unitPrice) : "—"}</output></div>
+              <div><span className="mb-1.5 block text-sm font-medium text-slate-800">Montant (Ar)</span><output className={`${READONLY_TILE} text-blue-800`}>{selected && lineTotal != null ? formatMaritimeAmount(lineTotal) : "—"}</output></div>
+              <button type="button" onClick={() => removeLine(line.key)} aria-label={"Retirer le produit " + (index + 1)} className="flex h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-sm font-semibold text-red-700 hover:bg-red-50"><Trash2 className="size-4" aria-hidden="true" /><span className="xl:sr-only">Retirer</span></button>
+            </div>
           </fieldset>;
         })}
-        {!lines.length && catalog.length > 0 && <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-600">Aucun produit ajouté. Les produits restent facultatifs.</p>}
-        <p className="rounded-xl bg-blue-50 px-4 py-3 text-right font-semibold text-blue-900" aria-live="polite">Total général : {formatMaritimeAmount(total)} Ar</p>
-      </section>
+        {!lines.length && catalog.length > 0 && (
+          <button type="button" onClick={addLine} className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-8 text-slate-700 transition hover:border-blue-400 hover:bg-blue-50/50 hover:text-blue-800">
+            <Package className="size-7" aria-hidden="true" />
+            <span className="font-semibold">Ajouter un premier produit</span>
+          </button>
+        )}
+      </Section>
 
-      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>}
-      <button type="submit" disabled={saving} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Enregistrement..." : savedId || declarationId ? "Enregistrer les modifications" : "Valider et enregistrer"}</button>
+      {error && <Alert tone="error">{error}</Alert>}
+
+      {/* Barre de validation toujours visible : le total suit la saisie */}
+      <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur md:bottom-4">
+        <p aria-live="polite" className="text-sm text-slate-700">
+          {lines.length} produit{lines.length > 1 ? "s" : ""} · Total général
+          <span className="ml-2 text-xl font-bold tabular-nums text-blue-800">{formatMaritimeAmount(total)} Ar</span>
+        </p>
+        <button type="submit" disabled={saving} className="rounded-xl bg-blue-700 px-6 py-3 font-semibold text-white shadow-sm hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Enregistrement..." : savedId || declarationId ? "Enregistrer les modifications" : "Valider et enregistrer"}</button>
+      </div>
     </form>
   );
 }

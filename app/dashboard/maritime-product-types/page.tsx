@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { LoaderCircle, Package, Plus, Search } from "lucide-react";
+import { Alert, Field, PageHeader, Section, StatusBadge, inputClass, withIcon, withSuffix } from "../ui";
 
 type MaritimeProductType = {
   id: string;
@@ -70,57 +72,66 @@ export default function MaritimeProductTypesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-slate-900">Produits maritimes</h1>
-        <p className="mt-2 text-slate-600">Gérez les types de produits disponibles pour les déclarations maritimes.</p>
-      </header>
+    <div className="mx-auto max-w-6xl">
+      <PageHeader
+        title="Produits maritimes"
+        description="Types de produits proposés dans les déclarations maritimes, avec leur prix officiel."
+      />
 
-      <section className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-        <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-4 text-lg font-semibold text-slate-900">Ajouter un produit</h2>
-          <div className="space-y-4">
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-slate-700">Nom du produit</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" required maxLength={150} />
+      <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <form onSubmit={submit} className="h-fit lg:sticky lg:top-6">
+          <Section icon={Plus} title="Ajouter un produit" description="Il apparaîtra dans la liste des déclarations.">
+            <Field label="Nom du produit">
+              <input value={name} onChange={(event) => setName(event.target.value)} className={inputClass} required maxLength={150} placeholder="Ex. Crevettes" />
+            </Field>
+            <Field label="Prix officiel" suffix="MGA/kg">
+              <input type="number" inputMode="decimal" min="0" step="0.01" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} className={`${inputClass} ${withSuffix} pr-20`} required />
+            </Field>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <span>
+                <span className="block text-sm font-medium text-slate-900">Produit actif</span>
+                <span className="block text-xs text-slate-700">Un produit inactif n&apos;est plus proposé.</span>
+              </span>
+              <input type="checkbox" role="switch" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="size-5 accent-blue-700" />
             </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-slate-700">Prix officiel (MGA/kg)</span>
-              <input type="number" min="0" step="0.01" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" required />
-            </label>
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} />
-              Produit actif
-            </label>
-            {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-            <button type="submit" disabled={saving} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-60">
-              {saving ? "Enregistrement..." : "Enregistrer"}
+            {error && <Alert tone="error">{error}</Alert>}
+            <button type="submit" disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60">
+              {saving && <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />}
+              {saving ? "Enregistrement..." : "Enregistrer le produit"}
             </button>
-          </div>
+          </Section>
         </form>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-slate-900">Catalogue</h2>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un produit" className="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Catalogue <span className="ml-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-semibold text-slate-700">{items.length}</span>
+            </h2>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-600" aria-hidden="true" />
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un produit" aria-label="Rechercher un produit" className={`${inputClass} ${withIcon} py-2 text-sm`} />
+            </div>
           </div>
-          <div className="space-y-3">
-            {items.length === 0 ? (
-              <p className="text-slate-600">Aucun produit maritime trouvé.</p>
-            ) : items.map((item) => (
-              <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="font-semibold text-slate-900">{item.name}</div>
-                  <div className="text-sm text-slate-600">{Number(item.unitPrice).toLocaleString("fr-FR")} MGA/kg</div>
-                </div>
-                <span className={`rounded-full px-2 py-1 text-xs font-medium ${item.isActive ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-700"}`}>
-                  {item.isActive ? "Actif" : "Inactif"}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+          {items.length === 0 ? (
+            <p className="p-10 text-center text-slate-700">Aucun produit maritime trouvé.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {items.map((item) => (
+                <li key={item.id} className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-blue-50/50">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                    <Package className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-slate-900">{item.name}</p>
+                    <p className="text-sm tabular-nums text-slate-700">{Number(item.unitPrice).toLocaleString("fr-FR")} MGA/kg</p>
+                  </div>
+                  <StatusBadge tone={item.isActive ? "success" : "neutral"}>{item.isActive ? "Actif" : "Inactif"}</StatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

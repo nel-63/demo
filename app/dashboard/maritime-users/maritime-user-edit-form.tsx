@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Building2, LoaderCircle, UserRound } from "lucide-react";
+import { Alert, Field, inputClass, withIcon } from "../ui";
 
 type Values = { companyName: string; loginId: string };
 
@@ -49,61 +51,35 @@ export default function MaritimeUserEditForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label htmlFor="companyName" className="mb-1 block text-sm font-medium text-slate-700">
-          Nom de la société maritime
-        </label>
+      <Field label="Nom de la société maritime" icon={Building2}>
         <input
-          id="companyName"
           required
           maxLength={200}
           value={values.companyName}
-          onChange={(event) =>
-            setValues((current) => ({
-              ...current,
-              companyName: event.target.value,
-            }))
-          }
-          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          onChange={(event) => setValues((current) => ({ ...current, companyName: event.target.value }))}
+          className={`${inputClass} ${withIcon}`}
         />
-      </div>
+      </Field>
 
-      <div>
-        <label htmlFor="loginId" className="mb-1 block text-sm font-medium text-slate-700">
-          Identifiant initial de connexion
-        </label>
+      <Field label="Identifiant de connexion" icon={UserRound}>
         <input
-          id="loginId"
           required
           maxLength={80}
           value={values.loginId}
-          onChange={(event) =>
-            setValues((current) => ({
-              ...current,
-              loginId: event.target.value,
-            }))
-          }
-          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          onChange={(event) => setValues((current) => ({ ...current, loginId: event.target.value }))}
+          className={`${inputClass} ${withIcon}`}
         />
-      </div>
+      </Field>
 
-      {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-
-      {message && (
-        <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
-          {message}
-        </p>
-      )}
+      {error && <Alert tone="error">{error}</Alert>}
+      {message && <Alert tone="success">{message}</Alert>}
 
       <button
         type="submit"
         disabled={loading}
-        className="rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+        className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
       >
+        {loading && <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />}
         {loading ? "Enregistrement..." : "Enregistrer les modifications"}
       </button>
     </form>
