@@ -21,6 +21,7 @@ const ADMIN_ITEMS: Item[] = [
   { href: "/dashboard/passages", label: "Passages", icon: Route, group: "Terrestre" },
   { href: "/dashboard/locations", label: "Lieux", icon: MapPin, group: "Terrestre" },
   { href: "/dashboard/supervisors", label: "Régisseurs", icon: UserCog, group: "Terrestre" },
+  { href: "/dashboard/statistics", label: "Statistiques", icon: ChartNoAxesColumn, group: "Terrestre" },
   { href: "/dashboard/maritime-statistics", label: "Statistiques", icon: ChartNoAxesColumn, group: "Maritime" },
   { href: "/dashboard/maritime-users", label: "Utilisateurs", icon: Users, group: "Maritime" },
   { href: "/dashboard/maritime-product-types", label: "Produits", icon: Ship, group: "Maritime" },
@@ -30,6 +31,7 @@ const ADMIN_ITEMS: Item[] = [
 const SUPERVISOR_ITEMS: Item[] = [
   { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/passages", label: "Passages", icon: Route },
+  { href: "/dashboard/statistics", label: "Statistiques", icon: ChartNoAxesColumn },
 ];
 
 const MARITIME_ITEMS: Item[] = [
