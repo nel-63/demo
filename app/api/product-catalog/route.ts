@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isProductType, PRODUCT_TYPES } from "@/lib/product-types";
-import { normalizeProductName } from "@/lib/product-catalog";
+import { normalizeProductName, parseUnitPrice } from "@/lib/product-catalog";
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -33,9 +33,11 @@ export async function GET(request: Request) {
     const items = await prisma.productCatalog.findMany({
       where,
       orderBy: [{ type: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, type: true, isActive: true, createdAt: true, updatedAt: true },
+      select: { id: true, name: true, type: true, unitPrice: true, isActive: true, createdAt: true, updatedAt: true },
     });
-    return NextResponse.json({ products: items });
+    return NextResponse.json({
+      products: items.map((item) => ({ ...item, unitPrice: item.unitPrice.toString() })),
+    });
   } catch (error) {
     console.error("Product catalog list failed:", error);
     return NextResponse.json({ message: "Impossible de charger les produits." }, { status: 500 });
@@ -54,6 +56,7 @@ export async function POST(request: Request) {
     const data = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
     const name = typeof data.name === "string" ? data.name.trim() : "";
     const type = typeof data.type === "string" ? data.type.trim() : "";
+    const unitPrice = parseUnitPrice(data.unitPrice);
     const isActive = typeof data.isActive === "boolean" ? data.isActive : true;
 
     if (!name || name.length > 150) {
@@ -66,6 +69,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!unitPrice) {
+      return NextResponse.json(
+        { message: "Le prix du produit (MGA/kg) est obligatoire, avec au maximum deux décimales." },
+        { status: 400 },
+      );
+    }
+
     const normalizedName = normalizeProductName(name);
     const existing = await prisma.productCatalog.findUnique({ where: { normalizedName } });
     if (existing) {
@@ -74,7 +84,7 @@ export async function POST(request: Request) {
 
     const created = await prisma.$transaction(async (tx) => {
       const item = await tx.productCatalog.create({
-        data: { name, normalizedName, type, isActive },
+        data: { name, normalizedName, type, unitPrice, isActive },
       });
       await tx.auditLog.create({
         data: {
@@ -82,13 +92,16 @@ export async function POST(request: Request) {
           action: "CREATE",
           entityType: "ProductCatalog",
           entityId: item.id,
-          details: { name, type, isActive },
+          details: { name, type, unitPrice, isActive },
         },
       });
       return item;
     });
 
-    return NextResponse.json({ ok: true, product: created }, { status: 201 });
+    return NextResponse.json(
+      { ok: true, product: { ...created, unitPrice: created.unitPrice.toString() } },
+      { status: 201 },
+    );
   } catch (error) {
     console.error("Product catalog creation failed:", error);
     return NextResponse.json({ message: "Impossible de créer le produit." }, { status: 500 });

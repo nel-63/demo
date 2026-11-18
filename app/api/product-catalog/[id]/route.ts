@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isProductType } from "@/lib/product-types";
-import { normalizeProductName } from "@/lib/product-catalog";
+import { normalizeProductName, parseUnitPrice } from "@/lib/product-catalog";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -26,6 +26,7 @@ export async function PATCH(request: Request, context: Context) {
 
     const name = typeof data.name === "string" ? data.name.trim() : current.name;
     const type = typeof data.type === "string" ? data.type.trim() : current.type;
+    const unitPrice = data.unitPrice !== undefined ? parseUnitPrice(data.unitPrice) : current.unitPrice.toString();
     const isActive = typeof data.isActive === "boolean" ? data.isActive : current.isActive;
 
     if (!name || name.length > 150) {
@@ -33,6 +34,9 @@ export async function PATCH(request: Request, context: Context) {
     }
     if (!isProductType(type)) {
       return NextResponse.json({ message: "Choisissez un type de produit valide." }, { status: 400 });
+    }
+    if (!unitPrice) {
+      return NextResponse.json({ message: "Le prix du produit (MGA/kg) est invalide." }, { status: 400 });
     }
 
     const normalizedName = normalizeProductName(name);
@@ -46,7 +50,7 @@ export async function PATCH(request: Request, context: Context) {
     const updated = await prisma.$transaction(async (tx) => {
       const item = await tx.productCatalog.update({
         where: { id },
-        data: { name, normalizedName, type, isActive },
+        data: { name, normalizedName, type, unitPrice, isActive },
       });
       await tx.auditLog.create({
         data: {
@@ -55,8 +59,8 @@ export async function PATCH(request: Request, context: Context) {
           entityType: "ProductCatalog",
           entityId: id,
           details: {
-            before: { name: current.name, type: current.type, isActive: current.isActive },
-            after: { name, type, isActive },
+            before: { name: current.name, type: current.type, unitPrice: current.unitPrice.toString(), isActive: current.isActive },
+            after: { name, type, unitPrice, isActive },
           },
         },
       });
@@ -64,7 +68,7 @@ export async function PATCH(request: Request, context: Context) {
     });
 
     // Les passages déjà enregistrés gardent le nom et le type d'origine.
-    return NextResponse.json({ ok: true, product: updated });
+    return NextResponse.json({ ok: true, product: { ...updated, unitPrice: updated.unitPrice.toString() } });
   } catch (error) {
     console.error("Product catalog update failed:", error);
     return NextResponse.json({ message: "Impossible de modifier le produit." }, { status: 500 });
@@ -99,7 +103,7 @@ export async function DELETE(_request: Request, context: Context) {
 
     return NextResponse.json({
       ok: true,
-      product: updated,
+      product: { ...updated, unitPrice: updated.unitPrice.toString() },
       message: "Produit désactivé sans suppression physique.",
     });
   } catch (error) {

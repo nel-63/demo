@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, Package, Plus, Search } from "lucide-react";
 import { PRODUCT_TYPES } from "@/lib/product-types";
-import { Alert, Field, PageHeader, Section, StatusBadge, inputClass, withIcon } from "../ui";
+import { Alert, Field, PageHeader, Section, StatusBadge, inputClass, withIcon, withSuffix } from "../ui";
 
 type CatalogProduct = {
   id: string;
   name: string;
   type: string;
+  unitPrice: string;
   isActive: boolean;
 };
 
@@ -16,6 +17,7 @@ export default function ProductCatalogManager() {
   const [items, setItems] = useState<CatalogProduct[]>([]);
   const [name, setName] = useState("");
   const [type, setType] = useState("");
+  const [unitPrice, setUnitPrice] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -49,7 +51,7 @@ export default function ProductCatalogManager() {
       const response = await fetch("/api/product-catalog", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, type, isActive }),
+        body: JSON.stringify({ name, type, unitPrice, isActive }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -58,6 +60,7 @@ export default function ProductCatalogManager() {
       }
       setName("");
       setType("");
+      setUnitPrice("");
       setIsActive(true);
       setItems(await loadProducts(search, typeFilter));
     } catch {
@@ -108,6 +111,9 @@ export default function ProductCatalogManager() {
                 {PRODUCT_TYPES.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </Field>
+            <Field label="Prix officiel" suffix="MGA/kg">
+              <input type="number" inputMode="decimal" min="0" step="0.01" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} className={`${inputClass} ${withSuffix} pr-20`} required placeholder="0" />
+            </Field>
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
               <span>
                 <span className="block text-sm font-medium text-slate-900">Produit actif</span>
@@ -150,7 +156,7 @@ export default function ProductCatalogManager() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-slate-900">{item.name}</p>
-                    <p className="text-sm text-slate-700">{item.type}</p>
+                    <p className="text-sm text-slate-700">{item.type} · <span className="tabular-nums">{Number(item.unitPrice).toLocaleString("fr-FR")} MGA/kg</span></p>
                   </div>
                   <StatusBadge tone={item.isActive ? "success" : "neutral"}>{item.isActive ? "Actif" : "Inactif"}</StatusBadge>
                   <button

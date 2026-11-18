@@ -79,11 +79,11 @@ async function PassagesContent({ searchParams }: { searchParams: Promise<SearchP
 
   // Produits définis à l'avance par l'administrateur (actifs seulement), proposés aux régisseurs.
   const catalog = isSupervisor
-    ? await prisma.productCatalog.findMany({
+    ? (await prisma.productCatalog.findMany({
         where: { isActive: true },
         orderBy: [{ type: "asc" }, { name: "asc" }],
-        select: { id: true, name: true, type: true },
-      })
+        select: { id: true, name: true, type: true, unitPrice: true },
+      })).map((item) => ({ ...item, unitPrice: item.unitPrice.toString() }))
     : [];
 
   const params = await searchParams;

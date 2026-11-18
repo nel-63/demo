@@ -153,6 +153,8 @@ model ProductCatalog {
   name           String
   normalizedName String   @unique
   type           String
+  unitPrice      Decimal  @default(0) @db.Decimal(14, 2)
+  currency       String   @default("MGA")
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

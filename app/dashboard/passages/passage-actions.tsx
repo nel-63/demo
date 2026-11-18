@@ -115,7 +115,7 @@ export default function PassageActions({
           <label className={label}>Produit
             <select className={field} name="productCatalogId" defaultValue={currentCatalogItem?.id ?? ""}>
               {!currentCatalogItem && <option value="">{`${initial.product.name} — ${initial.product.type} (actuel)`}</option>}
-              {catalog.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.type}</option>)}
+              {catalog.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.type} ({Number(item.unitPrice).toLocaleString("fr-FR")} MGA/kg)</option>)}
             </select>
           </label>
           <label className={label}>Tonnage (t)<input className={field} name="tonnage" type="number" min="0.01" step="0.01" defaultValue={initial.product.tonnage} required/></label>

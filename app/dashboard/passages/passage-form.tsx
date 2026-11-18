@@ -34,7 +34,7 @@ function Field({
   );
 }
 
-export type CatalogOption = { id: string; name: string; type: string };
+export type CatalogOption = { id: string; name: string; type: string; unitPrice: string };
 
 export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
   const router = useRouter();
@@ -133,6 +133,14 @@ export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
           <Field id="productTypeDisplay" label="Type de produit">
             <input
               id="productTypeDisplay" readOnly tabIndex={-1} value={selectedProduct?.type ?? ""}
+              placeholder="Renseigné selon le produit choisi"
+              className={`${inputClass} bg-slate-50`}
+            />
+          </Field>
+          <Field id="productPriceDisplay" label="Prix officiel (MGA/kg)">
+            <input
+              id="productPriceDisplay" readOnly tabIndex={-1}
+              value={selectedProduct ? Number(selectedProduct.unitPrice).toLocaleString("fr-FR") : ""}
               placeholder="Renseigné selon le produit choisi"
               className={`${inputClass} bg-slate-50`}
             />
