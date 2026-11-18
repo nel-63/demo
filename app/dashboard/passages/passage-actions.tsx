@@ -29,14 +29,20 @@ export default function PassageActions({
   initial,
   canManage,
   showHistory = false,
+  catalog = [],
 }: {
   initial: Initial;
   canManage: boolean;
   showHistory?: boolean; // historique des modifications : administrateur uniquement
+  catalog?: CatalogOption[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // Produit actuel retrouvé dans le catalogue ; sinon (ancien passage) il reste inchangé sans nouveau choix.
+  const currentCatalogItem = catalog.find(
+    (item) => item.name === initial.product.name && item.type === initial.product.type,
+  );
   // Un paiement historique (chèque, virement, autre) ne peut plus être ressaisi tel quel.
   const initialMethodAllowed = Object.hasOwn(PAYMENT_METHOD_LABELS, initial.payment.paymentMethod);
 

@@ -20,6 +20,7 @@ type Item = { href: string; label: string; icon: LucideIcon; exact?: boolean; gr
 const ADMIN_ITEMS: Item[] = [
   { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/passages", label: "Passages", icon: Route, group: "Terrestre" },
+  { href: "/dashboard/products", label: "Produits", icon: Package, group: "Terrestre" },
   { href: "/dashboard/locations", label: "Lieux", icon: MapPin, group: "Terrestre" },
   { href: "/dashboard/supervisors", label: "Régisseurs", icon: UserCog, group: "Terrestre" },
   { href: "/dashboard/statistics", label: "Statistiques", icon: ChartNoAxesColumn, group: "Terrestre" },
