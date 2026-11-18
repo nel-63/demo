@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ALL_PAYMENT_METHOD_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/audit";
-import { isProductType, PRODUCT_TYPES } from "@/lib/product-types";
 import PassageHistory from "./passage-history";
+import type { CatalogOption } from "./passage-form";
 
 type Initial = {
   id: string;
@@ -28,9 +28,11 @@ type Initial = {
 export default function PassageActions({
   initial,
   canManage,
+  showHistory = false,
 }: {
   initial: Initial;
   canManage: boolean;
+  showHistory?: boolean; // historique des modifications : administrateur uniquement
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -104,11 +106,10 @@ export default function PassageActions({
       {canManage && <details className="rounded-lg border border-slate-200 p-2">
         <summary className="cursor-pointer text-sm font-semibold text-blue-700">Modifier</summary>
         <form onSubmit={save} onInvalidCapture={handleInvalid} className="mt-3 grid gap-2">
-          <label className={label}>Nom du produit<input className={field} name="productName" defaultValue={initial.product.name} required maxLength={150}/></label>
-          <label className={label}>Type de produit
-            <select className={field} name="productType" defaultValue={initial.product.type} required>
-              {!isProductType(initial.product.type) && <option value={initial.product.type}>{initial.product.type} (ancienne catégorie)</option>}
-              {PRODUCT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+          <label className={label}>Produit
+            <select className={field} name="productCatalogId" defaultValue={currentCatalogItem?.id ?? ""}>
+              {!currentCatalogItem && <option value="">{`${initial.product.name} — ${initial.product.type} (actuel)`}</option>}
+              {catalog.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.type}</option>)}
             </select>
           </label>
           <label className={label}>Tonnage (t)<input className={field} name="tonnage" type="number" min="0.01" step="0.01" defaultValue={initial.product.tonnage} required/></label>
@@ -134,7 +135,7 @@ export default function PassageActions({
         </form>
       </details>}
       {canManage && <button type="button" onClick={remove} disabled={busy} className="w-full rounded-lg border border-red-300 px-3 py-2 text-left text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Supprimer logiquement</button>}
-      <PassageHistory passageId={initial.id} productName={initial.product.name} />
+      {showHistory && <PassageHistory passageId={initial.id} productName={initial.product.name} />}
       {message && <p role="alert" className="text-xs text-slate-700">{message}</p>}
     </div>
   );

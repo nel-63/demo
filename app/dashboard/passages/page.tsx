@@ -77,6 +77,15 @@ async function PassagesContent({ searchParams }: { searchParams: Promise<SearchP
     locationArchived = Boolean(profile.assignedLocation?.deletedAt);
   }
 
+  // Produits définis à l'avance par l'administrateur (actifs seulement), proposés aux régisseurs.
+  const catalog = isSupervisor
+    ? await prisma.productCatalog.findMany({
+        where: { isActive: true },
+        orderBy: [{ type: "asc" }, { name: "asc" }],
+        select: { id: true, name: true, type: true },
+      })
+    : [];
+
   const params = await searchParams;
   const q = readParam(params, "q");
   const method = readChoice(params, "mode", Object.keys(ALL_PAYMENT_METHOD_LABELS));
@@ -157,7 +166,7 @@ async function PassagesContent({ searchParams }: { searchParams: Promise<SearchP
                 Votre ancien lieu a été supprimé. Contactez l&apos;administrateur pour être affecté à un lieu actif.
               </p>
             ) : (
-              <PassageForm />
+              <PassageForm catalog={catalog} />
             )}
           </section>
         )}
@@ -269,7 +278,7 @@ async function PassagesContent({ searchParams }: { searchParams: Promise<SearchP
                       {canAct && item.payment && (
                         <div className="border-t border-slate-100 px-5 py-4">
                           <div className="max-w-xl">
-                            <PassageActions canManage={isSupervisor} initial={{
+                            <PassageActions canManage={isSupervisor} showHistory={!isSupervisor} initial={{
                               id: item.id, assignedAt: item.assignedAt.toISOString().slice(0, 10), origin: item.origin, destination: item.destination,
                               vehicleRegistration: item.vehicleRegistration,
                               vehicleCharacteristics: item.vehicleCharacteristics, driverName: item.driverName,

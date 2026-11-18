@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { PAYMENT_METHOD_LABELS } from "@/lib/audit";
-import { PRODUCT_TYPES } from "@/lib/product-types";
 
 const inputClass =
   "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
@@ -35,8 +34,12 @@ function Field({
   );
 }
 
-export default function PassageForm() {
+export type CatalogOption = { id: string; name: string; type: string };
+
+export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
   const router = useRouter();
+  const [catalogId, setCatalogId] = useState("");
+  const selectedProduct = catalog.find((item) => item.id === catalogId) ?? null;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
@@ -96,6 +99,7 @@ export default function PassageForm() {
 
       setSuccess("Passage et paiement enregistrés.");
       form.reset();
+      setCatalogId("");
       setMethod("CASH");
       setDue("");
       router.refresh();
@@ -110,15 +114,31 @@ export default function PassageForm() {
     <form onSubmit={handleSubmit} onInvalidCapture={handleInvalid} className="space-y-4">
       <h3 className={sectionClass}>Produit</h3>
 
-      <Field id="productName" label="Nom du produit">
-        <input id="productName" name="productName" required maxLength={150} className={inputClass} />
-      </Field>
-      <Field id="productType" label="Type de produit">
-        <select id="productType" name="productType" required defaultValue="" className={inputClass}>
-          <option value="" disabled>Choisir une catégorie</option>
-          {PRODUCT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-        </select>
-      </Field>
+      {catalog.length === 0 ? (
+        <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          Aucun produit n&apos;est défini. Demandez à l&apos;administrateur d&apos;ajouter les produits au catalogue.
+        </p>
+      ) : (
+        <>
+          <Field id="productCatalogId" label="Produit" required>
+            <select
+              id="productCatalogId" name="productCatalogId" required
+              value={catalogId} onChange={(event) => setCatalogId(event.target.value)}
+              className={inputClass}
+            >
+              <option value="" disabled>Choisir un produit</option>
+              {catalog.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </Field>
+          <Field id="productTypeDisplay" label="Type de produit">
+            <input
+              id="productTypeDisplay" readOnly tabIndex={-1} value={selectedProduct?.type ?? ""}
+              placeholder="Renseigné selon le produit choisi"
+              className={`${inputClass} bg-slate-50`}
+            />
+          </Field>
+        </>
+      )}
       <Field id="tonnage" label="Tonnage (tonnes)">
         <input
           id="tonnage" name="tonnage" type="number" inputMode="decimal"
@@ -220,7 +240,7 @@ export default function PassageForm() {
 
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || catalog.length === 0}
         className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {loading ? "Enregistrement..." : "Enregistrer le passage et le paiement"}

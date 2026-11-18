@@ -6,25 +6,13 @@ import { buildHistory } from "@/lib/passage-history";
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "Connexion requise." }, { status: 401 });
-  if (user.role !== "ADMIN" && user.role !== "SUPERVISOR") {
-    return NextResponse.json({ message: "Accès réservé aux régisseurs et à l'administrateur." }, { status: 403 });
+  // L'historique des modifications est réservé à l'administrateur : ni les régisseurs
+  // ni les utilisateurs maritimes ne peuvent le consulter.
+  if (user.role !== "ADMIN") {
+    return NextResponse.json({ message: "Accès réservé à l'administrateur." }, { status: 403 });
   }
 
   const { id } = await context.params;
-  if (user.role === "SUPERVISOR") {
-    const profile = await prisma.supervisor.findUnique({
-      where: { userId: user.id },
-      select: { locationId: true },
-    });
-    const passage = await prisma.passage.findUnique({
-      where: { id },
-      select: { locationId: true, deletedAt: true },
-    });
-    // Un passage supprimé n'est visible que de l'administrateur.
-    if (!profile?.locationId || passage?.locationId !== profile.locationId || passage.deletedAt) {
-      return NextResponse.json({ message: "Passage introuvable dans votre lieu." }, { status: 404 });
-    }
-  }
   const revisions = await prisma.recordRevision.findMany({
     where: { entityType: "Passage", entityId: id },
     orderBy: { version: "desc" },

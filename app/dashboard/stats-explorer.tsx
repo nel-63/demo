@@ -26,6 +26,7 @@ type Metric = "amount" | "count" | "quantity";
 type ChartMode = "bars" | "donut";
 
 const MONTH = "__month";
+const YEAR = "__year";
 const OTHERS = "Autres";
 const TOP = 8;
 
@@ -36,6 +37,7 @@ const PALETTE = [
 const OTHERS_COLOR = "#94a3b8";
 
 const monthLabel = new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" });
+const dateText = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const formatMonth = (key: string) => monthLabel.format(new Date(`${key}-01T00:00:00Z`));
 const number = (value: number, digits = 0) =>
   value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -66,9 +68,10 @@ export default function StatsExplorer({
   defaultDimension: string;
 }) {
   const allDimensions = useMemo<StatDimension[]>(
-    () => [...dimensions, { key: MONTH, label: "Mois" }],
+    () => [...dimensions, { key: MONTH, label: "Mois" }, { key: YEAR, label: "Année" }],
     [dimensions],
   );
+  const [grain, setGrain] = useState<"month" | "year">("month");
   const [metric, setMetric] = useState<Metric>("amount");
   const [dimension, setDimension] = useState(defaultDimension);
   const [split, setSplit] = useState("");
@@ -77,8 +80,9 @@ export default function StatsExplorer({
   const [to, setTo] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
 
+  const isTime = dimension === MONTH || dimension === YEAR;
   const valueOf = (row: StatRow, key: string) =>
-    key === MONTH ? row.date.slice(0, 7) : row.dims[key] || "—";
+    key === MONTH ? row.date.slice(0, 7) : key === YEAR ? row.date.slice(0, 4) : row.dims[key] || "—";
   const labelOf = (key: string, value: string) => (key === MONTH ? formatMonth(value) : value);
 
   const filterOptions = useMemo(
@@ -136,9 +140,9 @@ export default function StatsExplorer({
       }
     }
     const list = [...map.values()];
-    if (dimension === MONTH) return list.sort((a, b) => a.key.localeCompare(b.key));
+    if (isTime) return list.sort((a, b) => a.key.localeCompare(b.key));
     return list.sort((a, b) => measure(b) - measure(a) || a.label.localeCompare(b.label, "fr"));
-  }, [filtered, dimension, split, metric, measure]);
+  }, [filtered, dimension, split, metric, measure, isTime]);
 
   // Pour le comptage, la ventilation se fait en nombre de lignes distinctes par sous-groupe.
   const countParts = useMemo(() => {
@@ -191,7 +195,7 @@ export default function StatsExplorer({
 
   // Lignes affichées dans le graphique : les plus grandes, le reste regroupé (sauf pour les mois).
   const chartGroups = useMemo(() => {
-    if (dimension === MONTH || groups.length <= TOP + 2) return groups;
+    if (isTime || groups.length <= TOP + 2) return groups;
     const head = groups.slice(0, TOP);
     const rest = groups.slice(TOP);
     const others: Group = { key: OTHERS, label: `${OTHERS} (${rest.length})`, amount: 0, quantity: 0, refs: new Set(), parts: new Map() };
@@ -209,35 +213,53 @@ export default function StatsExplorer({
       });
     }
     return [...head, others];
-  }, [groups, dimension, countParts]);
+  }, [groups, isTime, countParts]);
 
   const grandTotal = groups.reduce((sum, group) => sum + measure(group), 0);
   const maxValue = Math.max(...chartGroups.map(measure), 0);
 
-  // Évolution dans le temps avec le même filtre, la même mesure.
+  // Répartition dans le temps (mois ou années), jours sans activité compris, entre les deux dates.
   const timeline = useMemo(() => {
+    const size = grain === "year" ? 4 : 7;
     const map = new Map<string, Group>();
+    const label = (key: string) => (grain === "year" ? key : formatMonth(key));
     for (const row of filtered) {
-      const key = row.date.slice(0, 7);
-      const group = map.get(key) ?? { key, label: formatMonth(key), amount: 0, quantity: 0, refs: new Set<string>(), parts: new Map<string, number>() };
+      const key = row.date.slice(0, size);
+      const group = map.get(key) ?? { key, label: label(key), amount: 0, quantity: 0, refs: new Set<string>(), parts: new Map<string, number>() };
       group.amount += row.amount;
       group.quantity += row.quantity;
       group.refs.add(row.ref);
       map.set(key, group);
     }
-    return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
-  }, [filtered]);
+    if (map.size === 0) return [];
+    const keys = [...map.keys()].sort();
+    const start = (from || filtered.reduce((min, row) => (row.date < min ? row.date : min), "9999")).slice(0, size);
+    const end = (to || filtered.reduce((max, row) => (row.date > max ? row.date : max), "0000")).slice(0, size);
+    const first = start < keys[0] ? start : keys[0];
+    const last = end > keys[keys.length - 1] ? end : keys[keys.length - 1];
+    const result: Group[] = [];
+    let year = Number(first.slice(0, 4));
+    let month = grain === "year" ? 1 : Number(first.slice(5, 7));
+    for (let guard = 0; guard < 1200; guard += 1) {
+      const key = grain === "year" ? String(year) : `${year}-${String(month).padStart(2, "0")}`;
+      if (key > last) break;
+      result.push(map.get(key) ?? { key, label: label(key), amount: 0, quantity: 0, refs: new Set<string>(), parts: new Map<string, number>() });
+      if (grain === "year") year += 1;
+      else if (month === 12) { month = 1; year += 1; } else month += 1;
+    }
+    return result;
+  }, [filtered, grain, from, to]);
   const timelineMax = Math.max(...timeline.map(measure), 0);
 
   const top = groups[0];
   const topShare = top && grandTotal > 0 ? (measure(top) / grandTotal) * 100 : 0;
-  const activeFilters = Object.values(filters).filter(Boolean).length + (from ? 1 : 0) + (to ? 1 : 0);
+  const valueFilters = Object.values(filters).filter(Boolean).length;
   const dimensionLabel = allDimensions.find((dim) => dim.key === dimension)?.label ?? "";
   const colorOfGroup = (index: number, group: Group) =>
     group.key === OTHERS ? OTHERS_COLOR : PALETTE[index % PALETTE.length];
 
   function reset() {
-    setFrom(""); setTo(""); setFilters({});
+    setFilters({});
   }
   function preset(days: number | "year") {
     setTo("");
@@ -270,6 +292,28 @@ export default function StatsExplorer({
           <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{number(totals.qty, quantity.digits)} {quantity.unit}</p>
         </div>
       </div>
+
+      {/* Période : de la date X à la date Y */}
+      <section aria-label="Période" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor="stat-from" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-800"><CalendarRange className="size-4" aria-hidden="true" />Du</label>
+            <input id="stat-from" type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} className={selectClass} />
+          </div>
+          <div>
+            <label htmlFor="stat-to" className="mb-1.5 block text-sm font-medium text-slate-800">Au</label>
+            <input id="stat-to" type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} className={selectClass} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => preset(30)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">30 jours</button>
+            <button type="button" onClick={() => preset(90)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">3 mois</button>
+            <button type="button" onClick={() => preset("year")} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">Cette année</button>
+            {(from || to) && (
+              <button type="button" onClick={() => { setFrom(""); setTo(""); }} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-blue-700 hover:underline"><RotateCcw className="size-4" aria-hidden="true" />Toute la période</button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* Réglages */}
       <section aria-label="Réglages du graphique" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -304,28 +348,13 @@ export default function StatsExplorer({
           </div>
         </div>
 
-        <details className="group mt-4 border-t border-slate-200 pt-4" open={activeFilters > 0}>
+        <details className="group mt-4 border-t border-slate-200 pt-4" open={valueFilters > 0}>
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-800">
             <Filter className="size-4" aria-hidden="true" />
             Filtrer les données
-            {activeFilters > 0 && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">{activeFilters}</span>}
+            {valueFilters > 0 && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">{valueFilters}</span>}
           </summary>
           <div className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <label htmlFor="stat-from" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-800"><CalendarRange className="size-4" aria-hidden="true" />Du</label>
-                <input id="stat-from" type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} className={selectClass} />
-              </div>
-              <div>
-                <label htmlFor="stat-to" className="mb-1.5 block text-sm font-medium text-slate-800">Au</label>
-                <input id="stat-to" type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} className={selectClass} />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => preset(30)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">30 jours</button>
-                <button type="button" onClick={() => preset(90)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">3 mois</button>
-                <button type="button" onClick={() => preset("year")} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">Cette année</button>
-              </div>
-            </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {dimensions.map((dim) => (
                 <div key={dim.key}>
@@ -337,7 +366,7 @@ export default function StatsExplorer({
                 </div>
               ))}
             </div>
-            {activeFilters > 0 && (
+            {valueFilters > 0 && (
               <button type="button" onClick={reset} className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline">
                 <RotateCcw className="size-4" aria-hidden="true" />Réinitialiser les filtres
               </button>
@@ -357,7 +386,7 @@ export default function StatsExplorer({
             <header className="mb-1 flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{metricName} par {dimensionLabel.toLowerCase()}</h2>
-                {top && grandTotal > 0 && dimension !== MONTH && (
+                {top && grandTotal > 0 && !isTime && (
                   <p className="mt-0.5 text-sm text-slate-700">
                     <span className="font-semibold text-slate-900">{top.label}</span> arrive en tête avec {formatMetric(measure(top))}, soit {number(topShare, topShare < 10 ? 1 : 0)} % du total.
                   </p>
@@ -418,18 +447,28 @@ export default function StatsExplorer({
             )}
           </section>
 
-          {/* Évolution */}
-          {dimension !== MONTH && timeline.length > 1 && (
-            <section aria-label="Évolution mensuelle" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><TrendingUp className="size-5 text-blue-700" aria-hidden="true" />Évolution mois par mois</h2>
-              <p className="mt-0.5 text-sm text-slate-700">{metricName}, avec les mêmes filtres.</p>
+          {/* Répartition dans le temps */}
+          {timeline.length > 0 && (
+            <section aria-label="Répartition dans le temps" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <header className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><TrendingUp className="size-5 text-blue-700" aria-hidden="true" />Répartition {grain === "year" ? "par année" : "par mois"}</h2>
+                  <p className="mt-0.5 text-sm text-slate-700">
+                    {metricName}{from || to ? `, ${from ? `du ${dateText(from)}` : "depuis le début"}${to ? ` au ${dateText(to)}` : " à aujourd’hui"}` : ", sur toute la période"}.
+                  </p>
+                </div>
+                <div role="group" aria-label="Découpage du temps" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                  <button type="button" aria-pressed={grain === "month"} onClick={() => setGrain("month")} className={segmentButton(grain === "month")}>Mois</button>
+                  <button type="button" aria-pressed={grain === "year"} onClick={() => setGrain("year")} className={segmentButton(grain === "year")}>Années</button>
+                </div>
+              </header>
               <div className="mt-5 overflow-x-auto">
                 <ol className="flex h-56 min-w-max items-end gap-3 border-b border-slate-300 px-1">
                   {timeline.map((group) => {
                     const value = measure(group);
                     const height = timelineMax > 0 ? (value / timelineMax) * 100 : 0;
                     return (
-                      <li key={group.key} className="flex h-full w-14 flex-col items-center justify-end gap-1" title={`${group.label} : ${formatMetric(value)}`}>
+                      <li key={group.key} className="flex h-full w-16 flex-col items-center justify-end gap-1" title={`${group.label} : ${formatMetric(value)}`}>
                         <span className="text-[11px] font-semibold tabular-nums text-slate-800">{formatShort(value)}</span>
                         <span className="block w-full rounded-t-md bg-blue-700" style={{ height: `${Math.max(height, value > 0 ? 2 : 0)}%` }} />
                       </li>
@@ -438,7 +477,7 @@ export default function StatsExplorer({
                 </ol>
                 <ol className="flex min-w-max gap-3 px-1 pt-1.5">
                   {timeline.map((group) => (
-                    <li key={group.key} className="w-14 text-center text-[11px] text-slate-700">{group.label}</li>
+                    <li key={group.key} className="w-16 text-center text-[11px] text-slate-700">{group.label}</li>
                   ))}
                 </ol>
               </div>
@@ -464,7 +503,7 @@ export default function StatsExplorer({
                     <tr key={group.key}>
                       <td className="px-3 py-2.5 font-medium text-slate-900">
                         <span className="flex items-center gap-2">
-                          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm" style={{ background: index < TOP || dimension === MONTH ? PALETTE[index % PALETTE.length] : OTHERS_COLOR }} />
+                          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm" style={{ background: index < TOP || isTime ? PALETTE[index % PALETTE.length] : OTHERS_COLOR }} />
                           {group.label}
                         </span>
                       </td>

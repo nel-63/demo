@@ -29,7 +29,6 @@ async function MaritimeStatistics() {
       boatName: true,
       captainName: true,
       arrivalDate: true,
-      departureDate: true,
       products: { select: { productType: true, quantity: true, unitPrice: true } },
     },
   });
@@ -49,7 +48,6 @@ async function MaritimeStatistics() {
       company: declaration.companyName,
       boat: declaration.boatName,
       captain: declaration.captainName,
-      status: declaration.departureDate ? "Session clôturée" : "Session active",
     };
     if (declaration.products.length === 0) {
       return [{ ...base, amount: 0, quantity: 0, dims: { ...dims, product: "Aucun produit" } }];
@@ -67,14 +65,13 @@ async function MaritimeStatistics() {
     { key: "boat", label: "Bateau" },
     { key: "product", label: "Produit" },
     { key: "captain", label: "Commandant" },
-    { key: "status", label: "Statut de la session" },
   ];
 
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader
         title="Statistiques maritimes"
-        description="Les montants des produits déclarés par les bateaux, sessions clôturées comprises. Les dates sont celles d'arrivée."
+        description="Les montants des produits déclarés par les bateaux. Les dates sont celles d'arrivée."
       />
       <MaritimeStatsTabs current="charts" />
       {rows.length === 0 ? (

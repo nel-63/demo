@@ -33,8 +33,7 @@ const current = {
 };
 const valid = {
   assignedAt: "2026-10-30",
-  productName: "Riz blanc",
-  productType: "Céréale",
+  productCatalogId: "cat-1",
   tonnage: "9",
   origin: "Antsirabe",
   destination: "Toamasina",
@@ -56,6 +55,9 @@ beforeEach(() => {
   db.passage.findUnique.mockResolvedValue(current);
   db.location.findMany.mockResolvedValue([{ name: "Antsirabe" }, { name: "Toamasina" }]);
   db.recordRevision.findFirst.mockResolvedValue({ version: 1 });
+  db.productCatalog.findUnique.mockResolvedValue({
+    id: "cat-1", name: "Riz blanc", type: "Agricole", isActive: true,
+  });
 });
 
 describe("gestion des passages par les régisseurs", () => {
@@ -71,7 +73,7 @@ describe("gestion des passages par les régisseurs", () => {
     expect((await read(response)).status).toBe(200);
     expect(db.product.update).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "product-1" },
-      data: expect.objectContaining({ name: "Riz blanc", tonnage: "9" }),
+      data: expect.objectContaining({ name: "Riz blanc", type: "Agricole", catalogId: "cat-1", tonnage: "9" }),
     }));
     expect(db.passage.update).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "pass-1" },
@@ -253,6 +255,29 @@ describe("gestion des passages par les régisseurs", () => {
     db.passage.findUnique.mockResolvedValue({ ...current, locationId: "location-2" });
     const response = await PATCH(jsonRequest("/api/passages/pass-1", "PATCH", valid), context);
     expect((await read(response)).status).toBe(404);
+    expect(db.product.update).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("produit d'un passage modifié", () => {
+  it("garde le produit actuel quand aucun produit du catalogue n'est choisi", async () => {
+    db.passage.findUnique.mockResolvedValue(current);
+    const { productCatalogId: _unused, ...withoutProduct } = valid;
+    void _unused;
+    const response = await PATCH(jsonRequest("/api/passages/pass-1", "PATCH", withoutProduct), context);
+    expect((await read(response)).status).toBe(200);
+    expect(db.productCatalog.findUnique).not.toHaveBeenCalled();
+    expect(db.product.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ name: "Riz", type: "Céréale" }),
+    }));
+  });
+
+  it("refuse un produit désactivé ou inconnu", async () => {
+    db.passage.findUnique.mockResolvedValue(current);
+    db.productCatalog.findUnique.mockResolvedValue({ id: "cat-1", name: "Riz blanc", type: "Agricole", isActive: false });
+    const response = await PATCH(jsonRequest("/api/passages/pass-1", "PATCH", valid), context);
+    expect((await read(response)).status).toBe(400);
     expect(db.product.update).not.toHaveBeenCalled();
   });
 });

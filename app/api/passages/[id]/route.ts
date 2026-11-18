@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { checkPayment, isPaymentMethod, parseCents, toDecimal } from "@/lib/payment-rules";
-import { isProductType } from "@/lib/product-types";
+import { findActiveCatalogProduct } from "@/lib/product-catalog";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { readPassagePayload, AttachmentValidationError } from "@/lib/passage-attachments";
 import { parseDateOnly } from "@/lib/date-only";
@@ -117,8 +117,7 @@ export async function PATCH(request: Request, context: Context) {
     const { pjt, quittance } = payload;
     const text = (key: string) => typeof data[key] === "string" ? (data[key] as string).trim() : "";
 
-    const productName = text("productName");
-    const productType = text("productType");
+    const productCatalogId = text("productCatalogId");
     const tonnage = text("tonnage");
     const origin = text("origin");
     const assignedAtText = text("assignedAt");
@@ -139,8 +138,8 @@ export async function PATCH(request: Request, context: Context) {
     const reference = text("reference");
     const dueText = text("amountDue");
 
-    if (!productName || !productType || !tonnage || !origin || !destination) {
-      return NextResponse.json({ message: "Produit, type, tonnage, origine et destination sont obligatoires." }, { status: 400 });
+    if (!tonnage || !origin || !destination) {
+      return NextResponse.json({ message: "Tonnage, origine et destination sont obligatoires." }, { status: 400 });
     }
     if (!vehicleRegistration || !vehicleCharacteristics || !driverName || !driverLicenseNumber) {
       return NextResponse.json(
@@ -148,7 +147,7 @@ export async function PATCH(request: Request, context: Context) {
         { status: 400 },
       );
     }
-    if (productName.length > 150 || productType.length > 100 || origin.length > 150 ||
+    if (origin.length > 150 ||
         destination.length > 150 || driverName.length > 150 ||
         vehicleRegistration.length > 40 || vehicleCharacteristics.length > 200 ||
         driverLicenseNumber.length > 80 || reference.length > 150 ||
@@ -184,8 +183,15 @@ export async function PATCH(request: Request, context: Context) {
       const current = await loadForUpdate(tx, id);
       if (!current || current.deletedAt || current.locationId !== supervisorLocationId) return null;
       if (!current.payment) return null;
-      if (!isProductType(productType) && productType !== current.product.type) {
-        return { error: "INVALID_PRODUCT_TYPE" as const };
+      // Sans nouveau choix, le produit du passage reste inchangé (passages antérieurs au catalogue).
+      let nextProduct: { name: string; type: string; catalogId?: string } = {
+        name: current.product.name,
+        type: current.product.type,
+      };
+      if (productCatalogId) {
+        const catalogProduct = await findActiveCatalogProduct(tx, productCatalogId);
+        if (!catalogProduct) return { error: "INVALID_PRODUCT" as const };
+        nextProduct = { name: catalogProduct.name, type: catalogProduct.type, catalogId: catalogProduct.id };
       }
 
       const before = snapshotOf(current);
@@ -196,7 +202,7 @@ export async function PATCH(request: Request, context: Context) {
 
       await tx.product.update({
         where: { id: current.productId },
-        data: { name: productName, type: productType, tonnage },
+        data: { ...nextProduct, tonnage },
       });
       await tx.passage.update({
         where: { id },
@@ -226,7 +232,7 @@ export async function PATCH(request: Request, context: Context) {
 
     if (!updated) return NextResponse.json({ message: "Passage introuvable, supprimé, situé hors de votre lieu ou sans paiement." }, { status: 404 });
     if ("error" in updated) {
-      return NextResponse.json({ message: "Choisissez une catégorie de produit valide." }, { status: 400 });
+      return NextResponse.json({ message: "Choisissez un produit du catalogue (actif)." }, { status: 400 });
     }
     return NextResponse.json({ ok: true, message: "Passage modifié. La version précédente est conservée." });
   } catch (error) {

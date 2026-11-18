@@ -1,0 +1,22 @@
+diff a/app/dashboard/passages/passage-actions.tsx b/app/dashboard/passages/passage-actions.tsx	(rejected hunks)
+@@ -28,14 +28,20 @@ type Initial = {
+ export default function PassageActions({
+   initial,
+   canManage,
++  catalog = [],
+ }: {
+   initial: Initial;
+   canManage: boolean;
++  catalog?: CatalogOption[];
+ }) {
+   const router = useRouter();
+   const [busy, setBusy] = useState(false);
+   const [message, setMessage] = useState("");
+   // Un paiement historique (chèque, virement, autre) ne peut plus être ressaisi tel quel.
++  // Produit actuel retrouvé dans le catalogue ; sinon (ancien passage) il reste inchangé sans nouveau choix.
++  const currentCatalogItem = catalog.find(
++    (item) => item.name === initial.product.name && item.type === initial.product.type,
++  );
+   const initialMethodAllowed = Object.hasOwn(PAYMENT_METHOD_LABELS, initial.payment.paymentMethod);
+ 
+   function handleInvalid(event: FormEvent<HTMLFormElement>) {

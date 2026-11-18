@@ -16,11 +16,18 @@ let w: World;
 const as = (user: Awaited<ReturnType<typeof getCurrentUser>>) =>
   vi.mocked(getCurrentUser).mockResolvedValue(user);
 
-const passage = (body: Record<string, unknown> = {}) =>
-  createPassage(
+// Les produits viennent du catalogue : on le crée à la demande à partir du nom voulu.
+const passage = async (body: Record<string, unknown> = {}) => {
+  const { productName = "Riz blanc", ...rest } = body;
+  const name = String(productName);
+  const catalogItem = await prisma.productCatalog.upsert({
+    where: { normalizedName: name.toLowerCase() },
+    update: {},
+    create: { name, normalizedName: name.toLowerCase(), type: "Agricole" },
+  });
+  return createPassage(
     jsonRequest("/api/passages", "POST", {
-      productName: "Riz blanc",
-      productType: "Agricole",
+      productCatalogId: catalogItem.id,
       tonnage: "8.5",
       origin: "Tana",
       destination: "Tamatave",
@@ -30,9 +37,10 @@ const passage = (body: Record<string, unknown> = {}) =>
       driverLicenseNumber: "PER-123",
       amountDue: "40000",
       paymentMethod: "CASH",
-      ...body,
+      ...rest,
     }),
   );
+};
 
 const counts = async () => ({
   products: await prisma.product.count(),

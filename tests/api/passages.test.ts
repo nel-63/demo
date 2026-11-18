@@ -14,8 +14,7 @@ vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
 const db = prisma as unknown as FakePrisma;
 
 const valid = {
-  productName: "Riz blanc",
-  productType: "Agricole",
+  productCatalogId: "cat-1",
   tonnage: "8.5",
   origin: "Antsirabe",
   destination: "Toamasina",
@@ -39,6 +38,9 @@ beforeEach(() => {
     assignedLocation: { deletedAt: null },
   });
   db.location.findMany.mockResolvedValue([{ name: "Antsirabe" }, { name: "Toamasina" }]);
+  db.productCatalog.findUnique.mockResolvedValue({
+    id: "cat-1", name: "Riz blanc", type: "Agricole", isActive: true,
+  });
   db.product.create.mockResolvedValue({ id: "prod-1" });
   db.passage.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
     id: "pas-1",
@@ -219,8 +221,32 @@ describe("un passage n'existe qu'avec son paiement", () => {
   });
 });
 
+describe("catalogue de produits", () => {
+  it("enregistre le nom et le type du produit du catalogue, pas ceux envoyés par le client", async () => {
+    const result = await read(await send({ productName: "Faux nom", productType: "Forestier" }));
+    expect(result.status).toBe(201);
+    expect(db.product.create.mock.calls[0][0].data).toMatchObject({
+      name: "Riz blanc", type: "Agricole", catalogId: "cat-1",
+    });
+  });
+
+  it("refuse un produit absent du catalogue", async () => {
+    db.productCatalog.findUnique.mockResolvedValue(null);
+    expect((await read(await send({}))).status).toBe(400);
+    nothingWritten();
+  });
+
+  it("refuse un produit désactivé", async () => {
+    db.productCatalog.findUnique.mockResolvedValue({
+      id: "cat-1", name: "Riz blanc", type: "Agricole", isActive: false,
+    });
+    expect((await read(await send({}))).status).toBe(400);
+    nothingWritten();
+  });
+});
+
 describe("validation", () => {
-  it.each(["productName", "productType", "tonnage", "origin", "destination"])(
+  it.each(["productCatalogId", "tonnage", "origin", "destination"])(
     "refuse l'absence de %s",
     async (field) => {
       expect((await read(await send({ [field]: "" }))).status).toBe(400);
@@ -229,7 +255,6 @@ describe("validation", () => {
   );
 
   it.each([
-    ["catégorie non autorisée", { productType: "Céréale" }],
     ["tonnage nul", { tonnage: "0" }],
     ["tonnage négatif", { tonnage: "-2" }],
     ["tonnage non numérique", { tonnage: "beaucoup" }],

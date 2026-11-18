@@ -11,6 +11,7 @@ const MODELS = [
   "maritimeDeclaration",
   "maritimeDeclarationProduct",
   "location",
+  "productCatalog",
   "product",
   "passage",
   "payment",

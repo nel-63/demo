@@ -9,7 +9,7 @@ import { readParam, type SearchParams } from "../../search-params";
 import { Mail, Package, Phone, Scale, Ship, UserRound } from "lucide-react";
 import { PageSkeleton } from "../../skeleton";
 import ListFilters from "../../list-filters";
-import { InfoItem, PageHeader, StatusBadge } from "../../ui";
+import { InfoItem, PageHeader } from "../../ui";
 import MaritimeStatsTabs from "../../maritime-stats-tabs";
 
 export default function MaritimeStatisticsPage({
@@ -92,17 +92,14 @@ async function MaritimeStatistics({
     ? `/dashboard/maritime-statistics/detail?q=${encodeURIComponent(q)}`
     : "/dashboard/maritime-statistics/detail";
 
-  const activeCount = declarations.filter((declaration) => !declaration.departureDate).length;
-
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Statistiques maritimes"
-        description="Tous les bateaux et leurs produits, sessions clôturées comprises."
+        description="Tous les bateaux et leurs produits."
       >
         <p className="rounded-xl bg-white px-4 py-2 text-sm text-slate-700 shadow-sm ring-1 ring-slate-200">
           <span className="font-bold text-slate-900">{total}</span> bateau{total > 1 ? "x" : ""}
-          {declarations.length > 0 && <> · <span className="font-bold text-emerald-700">{activeCount}</span> actif{activeCount > 1 ? "s" : ""} sur cette page</>}
         </p>
       </PageHeader>
 
@@ -130,7 +127,6 @@ async function MaritimeStatistics({
               quantity: product.quantity.toString(),
               unitPrice: product.unitPrice.toString(),
             })));
-            const closed = Boolean(declaration.departureDate);
 
             return (
               <article key={declaration.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -144,7 +140,6 @@ async function MaritimeStatistics({
                       <p className="text-sm text-slate-700">{declaration.companyName} · {declaration.boatRegistration}</p>
                     </div>
                   </div>
-                  <StatusBadge tone={closed ? "neutral" : "success"}>{closed ? "Session clôturée" : "Session active"}</StatusBadge>
                 </header>
 
                 {/* Trajet : trois étapes, la dernière reste « en cours » tant que le bateau n'est pas parti */}

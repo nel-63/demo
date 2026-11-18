@@ -146,18 +146,39 @@ model MaritimeDeclarationProduct {
   @@index([productTypeId])
 }
 
+// Catalogue des produits terrestres définis à l'avance par l'administrateur.
+// Le type (Agricole, Élevage, …) est choisi à la création du produit du catalogue.
+model ProductCatalog {
+  id             String   @id @default(cuid())
+  name           String
+  normalizedName String   @unique
+  type           String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  products Product[]
+
+  @@index([isActive])
+  @@index([type])
+  @@index([name])
+}
+
 model Product {
   id          String   @id @default(cuid())
   name        String
   type        String
   tonnage     Decimal  @db.Decimal(10, 2)
   description String?
+  catalogId   String?
   deletedAt   DateTime?
   deletedById String?
   createdAt   DateTime @default(now())
 
+  catalog ProductCatalog? @relation(fields: [catalogId], references: [id], onDelete: SetNull)
   passage Passage?
   @@index([deletedAt])
+  @@index([catalogId])
 }
 
 // Un passage : un produit qui passe par le lieu d'un régisseur, du lieu d'origine

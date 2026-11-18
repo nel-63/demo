@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { isProductType } from "@/lib/product-types";
+import { findActiveCatalogProduct } from "@/lib/product-catalog";
 import {
   checkPayment,
   isPaymentMethod,
@@ -48,8 +48,7 @@ export async function POST(request: Request) {
     const text = (key: string) =>
       typeof data[key] === "string" ? (data[key] as string).trim() : "";
 
-    const productName = text("productName");
-    const productType = text("productType");
+    const productCatalogId = text("productCatalogId");
     const origin = text("origin");
     const destination = text("destination");
     const driverName = text("driverName");
@@ -70,9 +69,9 @@ export async function POST(request: Request) {
     const reference = text("reference");
     const dueText = text("amountDue");
 
-    if (!productName || !productType || !tonnageText || !origin || !destination) {
+    if (!productCatalogId || !tonnageText || !origin || !destination) {
       return NextResponse.json(
-        { message: "Produit, type, tonnage, origine et destination sont obligatoires." },
+        { message: "Produit, tonnage, origine et destination sont obligatoires." },
         { status: 400 },
       );
     }
@@ -82,12 +81,19 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (!isProductType(productType)) {
-      return NextResponse.json({ message: "Choisissez une catégorie de produit valide." }, { status: 400 });
+
+    // Le produit doit exister dans le catalogue : son nom et son type viennent de là.
+    const catalogProduct = await findActiveCatalogProduct(prisma, productCatalogId);
+    if (!catalogProduct) {
+      return NextResponse.json(
+        { message: "Choisissez un produit du catalogue (actif)." },
+        { status: 400 },
+      );
     }
+    const productName = catalogProduct.name;
+    const productType = catalogProduct.type;
 
     if (
-      productName.length > 150 || productType.length > 100 ||
       origin.length > 150 || destination.length > 150 ||
       driverName.length > 150 ||
       vehicleRegistration.length > 40 || vehicleCharacteristics.length > 200 ||
@@ -145,7 +151,7 @@ export async function POST(request: Request) {
 
     const passage = await prisma.$transaction(async (tx) => {
       const product = await tx.product.create({
-        data: { name: productName, type: productType, tonnage: tonnageText },
+        data: { name: productName, type: productType, tonnage: tonnageText, catalogId: catalogProduct.id },
         select: { id: true },
       });
 
