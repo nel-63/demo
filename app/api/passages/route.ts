@@ -4,8 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { findActiveCatalogProduct } from "@/lib/product-catalog";
 import {
   checkPayment,
+  computeAmountCents,
   isPaymentMethod,
-  parseCents,
   toDecimal,
 } from "@/lib/payment-rules";
 import { readPassagePayload, AttachmentValidationError } from "@/lib/passage-attachments";
@@ -67,7 +67,6 @@ export async function POST(request: Request) {
     const assignedAtText = text("assignedAt");
     const method = text("paymentMethod");
     const reference = text("reference");
-    const dueText = text("amountDue");
 
     if (!productCatalogId || !tonnageText || !origin || !destination) {
       return NextResponse.json(
@@ -119,10 +118,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Mode de paiement invalide : Espèces,Mobile Money ou Chèque uniquement." }, { status: 400 });
     }
 
-    const dueCents = parseCents(dueText);
+    // Le montant n'est jamais saisi : tonnage × 1000 × prix officiel du produit (MGA/kg).
+    const dueCents = computeAmountCents(tonnageText, catalogProduct.unitPrice);
     if (dueCents === null || dueCents <= 0) {
       return NextResponse.json(
-        { message: "Le montant à payer doit être positif, avec au maximum deux décimales." },
+        { message: "Le montant à payer ne peut pas être calculé : le prix du produit n'est pas défini. Contactez l'administrateur." },
         { status: 400 },
       );
     }

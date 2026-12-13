@@ -3,6 +3,7 @@ import {
   LEGACY_PAYMENT_METHODS,
   PAYMENT_METHODS,
   checkPayment,
+  computeAmountCents,
   isPaymentMethod,
   parseCents,
   toDecimal,
@@ -73,5 +74,21 @@ describe("modes autorisés et modes historiques", () => {
       BANK_TRANSFER: "Virement bancaire",
       OTHER: "Autre",
     });
+  });
+});
+
+describe("computeAmountCents (tonnage × 1000 × prix MGA/kg)", () => {
+  it("calcule en centimes sans erreur d'arrondi", () => {
+    expect(computeAmountCents("10", "5")).toBe(5_000_000);
+    expect(computeAmountCents("8.5", "1234.56")).toBe(1_049_376_000);
+    expect(computeAmountCents("0.01", "0.01")).toBe(10);
+  });
+
+  it("refuse les valeurs invalides ou trop grandes", () => {
+    expect(computeAmountCents("", "5")).toBeNull();
+    expect(computeAmountCents("1.234", "5")).toBeNull();
+    expect(computeAmountCents("-1", "5")).toBeNull();
+    expect(computeAmountCents("2", "abc")).toBeNull();
+    expect(computeAmountCents("99999999.99", "999999999999.99")).toBeNull();
   });
 });

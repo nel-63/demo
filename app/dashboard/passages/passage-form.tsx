@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { PAYMENT_METHOD_LABELS } from "@/lib/audit";
+import { computeAmountCents } from "@/lib/payment-rules";
 
 const inputClass =
   "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
@@ -39,12 +40,14 @@ export type CatalogOption = { id: string; name: string; type: string; unitPrice:
 export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
   const router = useRouter();
   const [catalogId, setCatalogId] = useState("");
+  const [tonnage, setTonnage] = useState("");
   const selectedProduct = catalog.find((item) => item.id === catalogId) ?? null;
+  // Montant calculé automatiquement : tonnage × 1000 × prix officiel (MGA/kg). Le serveur le recalcule.
+  const dueCents = selectedProduct ? computeAmountCents(tonnage, selectedProduct.unitPrice) : null;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const [method, setMethod] = useState("CASH");
-  const [due, setDue] = useState("");
   const isCash = method === "CASH";
 
   function handleInvalid(event: FormEvent<HTMLFormElement>) {
@@ -83,7 +86,6 @@ export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
 
     setLoading(true);
     values.set("paymentMethod", method);
-    values.set("amountDue", due);
 
     try {
       const response = await fetch("/api/passages", {
@@ -101,7 +103,7 @@ export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
       form.reset();
       setCatalogId("");
       setMethod("CASH");
-      setDue("");
+      setTonnage("");
       router.refresh();
     } catch {
       setError("Impossible de contacter le serveur.");
@@ -151,6 +153,7 @@ export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
         <input
           id="tonnage" name="tonnage" type="number" inputMode="decimal"
           min="0.01" max="99999999.99" step="0.01" required className={inputClass}
+          value={tonnage} onChange={(event) => setTonnage(event.target.value)}
         />
       </Field>
 
@@ -206,10 +209,15 @@ export default function PassageForm({ catalog }: { catalog: CatalogOption[] }) {
 
       <h3 className={sectionClass}>Paiement</h3>
 
-      <Field id="amountDue" label="Montant à payer (MGA)">
+      <Field
+        id="amountDue" label="Montant à payer (MGA)"
+        hint="Calculé automatiquement : tonnage × 1 000 kg × prix officiel du produit."
+      >
         <input
-          id="amountDue" type="number" inputMode="decimal" min="0.01" step="0.01" required
-          value={due} onChange={(event) => setDue(event.target.value)} className={inputClass}
+          id="amountDue" readOnly tabIndex={-1} aria-live="polite"
+          value={dueCents ? (dueCents / 100).toLocaleString("fr-FR") : ""}
+          placeholder="Choisissez un produit et saisissez le tonnage"
+          className={`${inputClass} bg-slate-50 font-semibold`}
         />
       </Field>
 

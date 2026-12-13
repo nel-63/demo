@@ -23,19 +23,18 @@ const passage = async (body: Record<string, unknown> = {}) => {
   const catalogItem = await prisma.productCatalog.upsert({
     where: { normalizedName: name.toLowerCase() },
     update: {},
-    create: { name, normalizedName: name.toLowerCase(), type: "Agricole" },
+    create: { name, normalizedName: name.toLowerCase(), type: "Agricole", unitPrice: "5" },
   });
   return createPassage(
     jsonRequest("/api/passages", "POST", {
       productCatalogId: catalogItem.id,
-      tonnage: "8.5",
+      tonnage: "10",
       origin: "Tana",
       destination: "Tamatave",
       vehicleRegistration: "1234 TAA",
       vehicleCharacteristics: "Camion benne blanc",
       driverName: "Jean",
       driverLicenseNumber: "PER-123",
-      amountDue: "40000",
       paymentMethod: "CASH",
       ...rest,
     }),
@@ -59,7 +58,7 @@ beforeEach(async () => {
 describe("un passage n'existe qu'avec son paiement", () => {
   it("crée produit, passage, paiement et journal d'un seul coup", async () => {
     as(w.supA1.user);
-    const response = await passage({ amountDue: "50000" });
+    const response = await passage();
     expect(response.status).toBe(201);
 
     const row = await prisma.passage.findFirstOrThrow({
@@ -76,7 +75,7 @@ describe("un passage n'existe qu'avec son paiement", () => {
       locationId: w.locA.id,
     });
     expect(row.assignedLocation?.name).toBe("Tana");
-    expect(String(row.product.tonnage)).toBe("8.5");
+    expect(String(row.product.tonnage)).toBe("10");
     expect(row.payment).toMatchObject({ paymentMethod: "CASH", recordedById: w.supA1.user.id });
     expect(String(row.payment?.amountDue)).toBe("50000");
 
@@ -92,7 +91,7 @@ describe("un passage n'existe qu'avec son paiement", () => {
   it("sans paiement valide, rien n'est enregistré (pas même le produit)", async () => {
     as(w.supA1.user);
 
-    expect((await passage({ amountDue: "0" })).status).toBe(400);
+    expect((await passage({ tonnage: "0" })).status).toBe(400);
     expect((await passage({ paymentMethod: "BANK_TRANSFER", reference: "" })).status).toBe(400);
     expect((await passage({ paymentMethod: "CHECK", reference: "" })).status).toBe(400);
 
@@ -124,7 +123,7 @@ describe("un passage n'existe qu'avec son paiement", () => {
   it("des enregistrements simultanés créent chacun leur passage sans se mélanger", async () => {
     as(w.supA1.user);
     const results = await Promise.all(
-      [1, 2, 3, 4, 5].map((n) => passage({ productName: `Produit ${n}`, amountDue: "45000" })),
+      [1, 2, 3, 4, 5].map((n) => passage({ productName: `Produit ${n}`, })),
     );
     expect(results.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
     expect(await counts()).toEqual({ products: 5, passages: 5, payments: 5 });

@@ -56,7 +56,7 @@ beforeEach(() => {
   db.location.findMany.mockResolvedValue([{ name: "Antsirabe" }, { name: "Toamasina" }]);
   db.recordRevision.findFirst.mockResolvedValue({ version: 1 });
   db.productCatalog.findUnique.mockResolvedValue({
-    id: "cat-1", name: "Riz blanc", type: "Agricole", isActive: true,
+    id: "cat-1", name: "Riz blanc", type: "Agricole", unitPrice: "5", isActive: true,
   });
 });
 
@@ -261,6 +261,15 @@ describe("gestion des passages par les régisseurs", () => {
 
 
 describe("produit d'un passage modifié", () => {
+  it("recalcule le montant avec le tonnage et le prix du produit choisi", async () => {
+    db.passage.findUnique.mockResolvedValue(current);
+    const response = await PATCH(jsonRequest("/api/passages/pass-1", "PATCH", { ...valid, amountDue: "1" }), context);
+    expect((await read(response)).status).toBe(200);
+    expect(db.payment.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ amountDue: "45000.00" }),
+    }));
+  });
+
   it("garde le produit actuel quand aucun produit du catalogue n'est choisi", async () => {
     db.passage.findUnique.mockResolvedValue(current);
     const { productCatalogId: _unused, ...withoutProduct } = valid;

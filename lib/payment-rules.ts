@@ -21,6 +21,21 @@ export function parseCents(value: string): number | null {
   return Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
 }
 
+// Montant d'un passage = tonnage (t) × 1000 × prix officiel (MGA/kg), en centimes.
+// Calcul en entiers : pas d'erreur d'arrondi. null si une valeur est invalide ou si le
+// résultat dépasse la capacité de la base (14 chiffres dont 2 décimales).
+export function computeAmountCents(tonnage: string, unitPrice: string): number | null {
+  if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(tonnage) || !/^\d{1,12}(?:\.\d{1,2})?$/.test(unitPrice)) return null;
+  const hundredths = (value: string) => {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole) * BigInt(100) + BigInt((fraction + "00").slice(0, 2));
+  };
+  // t = T/100 ; kg = T×10 ; MGA = T×10 × P/100 ; centimes = T × P × 10
+  const cents = hundredths(tonnage) * hundredths(unitPrice) * BigInt(10);
+  if (cents > BigInt("99999999999999")) return null;
+  return Number(cents);
+}
+
 export function toDecimal(cents: number): string {
   return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
 }

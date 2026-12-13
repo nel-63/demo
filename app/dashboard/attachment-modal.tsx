@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect } from "react";
+import Image from "next/image";
 
 type AttachmentModalProps = {
   isOpen: boolean;
@@ -60,7 +60,14 @@ export default function AttachmentModal({
           {loading && <p className="text-sm text-slate-700">Chargement de l&apos;image…</p>}
           {!loading && error && <p className="text-sm font-medium text-red-700">{error}</p>}
           {!loading && !error && src && (
-            <img src={src} alt={title} className="max-h-[75vh] max-w-full object-contain" />
+            <Image
+              src={src}
+              alt={title}
+              width={1600}
+              height={1200}
+              unoptimized
+              className="max-h-[75vh] max-w-full object-contain"
+            />
           )}
         </div>
       </div>

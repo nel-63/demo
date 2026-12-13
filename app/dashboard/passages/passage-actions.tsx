@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ALL_PAYMENT_METHOD_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/audit";
+import { computeAmountCents } from "@/lib/payment-rules";
 import PassageHistory from "./passage-history";
 import type { CatalogOption } from "./passage-form";
 
@@ -43,6 +44,11 @@ export default function PassageActions({
   const currentCatalogItem = catalog.find(
     (item) => item.name === initial.product.name && item.type === initial.product.type,
   );
+  const [productId, setProductId] = useState(currentCatalogItem?.id ?? "");
+  const [tonnage, setTonnage] = useState(initial.product.tonnage);
+  const chosen = catalog.find((item) => item.id === productId) ?? null;
+  // Avec un produit du catalogue, le montant est calculé (tonnage × 1000 × prix) ; sinon il reste saisi à la main.
+  const dueCents = chosen ? computeAmountCents(tonnage, chosen.unitPrice) : null;
   // Un paiement historique (chèque, virement, autre) ne peut plus être ressaisi tel quel.
   const initialMethodAllowed = Object.hasOwn(PAYMENT_METHOD_LABELS, initial.payment.paymentMethod);
 
@@ -113,12 +119,12 @@ export default function PassageActions({
         <summary className="cursor-pointer text-sm font-semibold text-blue-700">Modifier</summary>
         <form onSubmit={save} onInvalidCapture={handleInvalid} className="mt-3 grid gap-2">
           <label className={label}>Produit
-            <select className={field} name="productCatalogId" defaultValue={currentCatalogItem?.id ?? ""}>
+            <select className={field} name="productCatalogId" value={productId} onChange={(event) => setProductId(event.target.value)}>
               {!currentCatalogItem && <option value="">{`${initial.product.name} — ${initial.product.type} (actuel)`}</option>}
               {catalog.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.type} ({Number(item.unitPrice).toLocaleString("fr-FR")} MGA/kg)</option>)}
             </select>
           </label>
-          <label className={label}>Tonnage (t)<input className={field} name="tonnage" type="number" min="0.01" step="0.01" defaultValue={initial.product.tonnage} required/></label>
+          <label className={label}>Tonnage (t)<input className={field} name="tonnage" type="number" min="0.01" step="0.01" value={tonnage} onChange={(event) => setTonnage(event.target.value)} required/></label>
           <label className={label}>Date du passage<input className={field} name="assignedAt" type="date" defaultValue={initial.assignedAt} required/></label>
           <label className={label}>Lieu de départ<input className={field} name="origin" type="text" defaultValue={initial.origin} required maxLength={150}/></label>
           <label className={label}>Lieu d&apos;arrivée<input className={field} name="destination" type="text" defaultValue={initial.destination} required maxLength={150}/></label>
@@ -134,7 +140,11 @@ export default function PassageActions({
           <label className={label}>Date de quittance<input className={field} name="dateQuittance" type="date" defaultValue={initial.dateQuittance ?? ""}/></label>
           <label className={label}>Ticket du contrôleur (JPEG, PNG, WebP — 5 Mo max.)<input className={field} name="pjt" type="file" accept="image/jpeg,image/png,image/webp"/></label>
           <label className={label}>Photo de la quittance (JPEG, PNG, WebP — 5 Mo max.)<input className={field} name="quittance" type="file" accept="image/jpeg,image/png,image/webp"/></label>
-          <label className={label}>Montant dû (MGA)<input className={field} name="amountDue" type="number" min="0.01" step="0.01" defaultValue={initial.payment.amountDue} required/></label>
+          {chosen ? (
+            <label className={label}>Montant dû (MGA) — calculé automatiquement<input className={`${field} bg-slate-50 font-semibold`} readOnly value={dueCents ? (dueCents / 100).toLocaleString("fr-FR") : ""}/></label>
+          ) : (
+            <label className={label}>Montant dû (MGA)<input className={field} name="amountDue" type="number" min="0.01" step="0.01" defaultValue={initial.payment.amountDue} required/></label>
+          )}
           <label className={label}>Mode de paiement<select className={field} name="paymentMethod" required defaultValue={initialMethodAllowed ? initial.payment.paymentMethod : ""}>{!initialMethodAllowed && <option value="" disabled>{`${ALL_PAYMENT_METHOD_LABELS[initial.payment.paymentMethod] ?? initial.payment.paymentMethod} (ancien mode : choisir Espèces ou Mobile Money)`}</option>}{Object.entries(PAYMENT_METHOD_LABELS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
           <label className={label}>Référence paiement<input className={field} name="reference" defaultValue={initial.payment.reference ?? ""} maxLength={150}/></label>
           <button disabled={busy} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "En cours…" : "Enregistrer les modifications"}</button>

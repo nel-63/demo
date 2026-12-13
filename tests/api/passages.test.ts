@@ -15,7 +15,7 @@ const db = prisma as unknown as FakePrisma;
 
 const valid = {
   productCatalogId: "cat-1",
-  tonnage: "8.5",
+  tonnage: "10",
   origin: "Antsirabe",
   destination: "Toamasina",
   vehicleRegistration: "1234 TAA",
@@ -39,7 +39,7 @@ beforeEach(() => {
   });
   db.location.findMany.mockResolvedValue([{ name: "Antsirabe" }, { name: "Toamasina" }]);
   db.productCatalog.findUnique.mockResolvedValue({
-    id: "cat-1", name: "Riz blanc", type: "Agricole", isActive: true,
+    id: "cat-1", name: "Riz blanc", type: "Agricole", unitPrice: "5", isActive: true,
   });
   db.product.create.mockResolvedValue({ id: "prod-1" });
   db.passage.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
@@ -176,7 +176,7 @@ describe("un passage n'existe qu'avec son paiement", () => {
     );
     expect(status).toBe(201);
     expect(created().payment).toMatchObject({
-      create: { paymentMethod: "MOBILE_MONEY", reference: "MVOLA-1", amountDue: "40000.00" },
+      create: { paymentMethod: "MOBILE_MONEY", reference: "MVOLA-1", amountDue: "50000.00" },
     });
   });
 
@@ -186,7 +186,7 @@ describe("un passage n'existe qu'avec son paiement", () => {
     );
     expect(status).toBe(201);
     expect(created().payment).toMatchObject({
-      create: { paymentMethod: "CHECK", reference: "CHQ-1", amountDue: "40000.00" },
+      create: { paymentMethod: "CHECK", reference: "CHQ-1", amountDue: "50000.00" },
     });
   });
 
@@ -236,6 +236,28 @@ describe("catalogue de produits", () => {
     nothingWritten();
   });
 
+  it("calcule le montant : tonnage × 1000 × prix, sans tenir compte du montant envoyé", async () => {
+    const result = await read(await send({ amountDue: "1" }));
+    expect(result.status).toBe(201);
+    expect(created().payment.create.amountDue).toBe("50000.00");
+  });
+
+  it("calcule exactement avec des décimales (8,5 t × 1 234,56 MGA/kg)", async () => {
+    db.productCatalog.findUnique.mockResolvedValue({
+      id: "cat-1", name: "Riz blanc", type: "Agricole", unitPrice: "1234.56", isActive: true,
+    });
+    expect((await read(await send({ tonnage: "8.5" }))).status).toBe(201);
+    expect(created().payment.create.amountDue).toBe("10493760.00");
+  });
+
+  it("refuse si le prix du produit n'est pas défini (0 MGA/kg)", async () => {
+    db.productCatalog.findUnique.mockResolvedValue({
+      id: "cat-1", name: "Riz blanc", type: "Agricole", unitPrice: "0", isActive: true,
+    });
+    expect((await read(await send({}))).status).toBe(400);
+    nothingWritten();
+  });
+
   it("refuse un produit désactivé", async () => {
     db.productCatalog.findUnique.mockResolvedValue({
       id: "cat-1", name: "Riz blanc", type: "Agricole", isActive: false,
@@ -258,8 +280,6 @@ describe("validation", () => {
     ["tonnage nul", { tonnage: "0" }],
     ["tonnage négatif", { tonnage: "-2" }],
     ["tonnage non numérique", { tonnage: "beaucoup" }],
-    ["montant à payer nul", { amountDue: "0" }],
-    ["montant à payer à 3 décimales", { amountDue: "10.123" }],
     ["mode inconnu", { paymentMethod: "BITCOIN" }],
     ["date invalide", { assignedAt: "2026-02-31" }],
     ["format de date invalide", { assignedAt: "29/10/2026" }],

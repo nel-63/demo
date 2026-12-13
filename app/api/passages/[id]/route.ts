@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { checkPayment, isPaymentMethod, parseCents, toDecimal } from "@/lib/payment-rules";
+import { checkPayment, computeAmountCents, isPaymentMethod, parseCents, toDecimal } from "@/lib/payment-rules";
 import { findActiveCatalogProduct } from "@/lib/product-catalog";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { readPassagePayload, AttachmentValidationError } from "@/lib/passage-attachments";
@@ -168,8 +168,10 @@ export async function PATCH(request: Request, context: Context) {
     if (!assignedAt || Number.isNaN(assignedAt.getTime()) || assignedAt.toISOString().slice(0, 10) !== assignedAtText) {
       return NextResponse.json({ message: "Date de passage invalide." }, { status: 400 });
     }
-    const dueCents = parseCents(dueText);
-    if (dueCents === null || dueCents <= 0) {
+    // Avec un produit du catalogue, le montant est calculé côté serveur (voir plus bas) ;
+    // sinon (ancien passage sans prix), le montant saisi est conservé.
+    const manualDueCents = parseCents(dueText);
+    if (!productCatalogId && (manualDueCents === null || manualDueCents <= 0)) {
       return NextResponse.json({ message: "Le montant à payer doit être positif, avec au maximum deux décimales." }, { status: 400 });
     }
     const check = checkPayment({ method, reference });
@@ -184,6 +186,7 @@ export async function PATCH(request: Request, context: Context) {
       if (!current || current.deletedAt || current.locationId !== supervisorLocationId) return null;
       if (!current.payment) return null;
       // Sans nouveau choix, le produit du passage reste inchangé (passages antérieurs au catalogue).
+      let dueCents = manualDueCents;
       let nextProduct: { name: string; type: string; catalogId?: string } = {
         name: current.product.name,
         type: current.product.type,
@@ -192,12 +195,14 @@ export async function PATCH(request: Request, context: Context) {
         const catalogProduct = await findActiveCatalogProduct(tx, productCatalogId);
         if (!catalogProduct) return { error: "INVALID_PRODUCT" as const };
         nextProduct = { name: catalogProduct.name, type: catalogProduct.type, catalogId: catalogProduct.id };
+        dueCents = computeAmountCents(tonnage, catalogProduct.unitPrice);
+        if (dueCents === null || dueCents <= 0) return { error: "NO_PRICE" as const };
       }
 
       const before = snapshotOf(current);
       const paymentData = {
         paymentMethod: method, reference: reference || null,
-        amountDue: toDecimal(dueCents),
+        amountDue: toDecimal(dueCents as number),
       };
 
       await tx.product.update({
@@ -232,6 +237,9 @@ export async function PATCH(request: Request, context: Context) {
 
     if (!updated) return NextResponse.json({ message: "Passage introuvable, supprimé, situé hors de votre lieu ou sans paiement." }, { status: 404 });
     if ("error" in updated) {
+      if (updated.error === "NO_PRICE") {
+        return NextResponse.json({ message: "Le montant à payer ne peut pas être calculé : le prix du produit n'est pas défini. Contactez l'administrateur." }, { status: 400 });
+      }
       return NextResponse.json({ message: "Choisissez un produit du catalogue (actif)." }, { status: 400 });
     }
     return NextResponse.json({ ok: true, message: "Passage modifié. La version précédente est conservée." });

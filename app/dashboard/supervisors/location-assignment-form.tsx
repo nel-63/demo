@@ -81,7 +81,7 @@ export default function LocationAssignmentForm({
         onChange={(event) => setLocationId(event.target.value)}
         required
         disabled={loading || locations.length === 0}
-        aria-label={`Nouveau lieu pour ${supervisorName}`}
+        aria-label={`Nouveau lieu pour ${supervisorName}${currentLocationName ? ` (lieu actuel : ${currentLocationName})` : ""}`}
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
       >
         <option value="" disabled>

@@ -16,7 +16,7 @@ export function parseUnitPrice(value: unknown): string | null {
   return trimmed;
 }
 
-export type CatalogProduct = { id: string; name: string; type: string };
+export type CatalogProduct = { id: string; name: string; type: string; unitPrice: string };
 
 // Retrouve un produit actif du catalogue : son nom et son type font foi.
 export async function findActiveCatalogProduct(
@@ -26,8 +26,8 @@ export async function findActiveCatalogProduct(
   if (!id) return null;
   const item = await tx.productCatalog.findUnique({
     where: { id },
-    select: { id: true, name: true, type: true, isActive: true },
+    select: { id: true, name: true, type: true, unitPrice: true, isActive: true },
   });
   if (!item || !item.isActive) return null;
-  return { id: item.id, name: item.name, type: item.type };
+  return { id: item.id, name: item.name, type: item.type, unitPrice: String(item.unitPrice) };
 }
